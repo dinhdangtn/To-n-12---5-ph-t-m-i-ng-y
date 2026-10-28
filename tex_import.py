@@ -2,648 +2,238 @@
 import re
 
 
-# ============================================================
-# ĐỌC CẤU TRÚC LATEX
-# ============================================================
-
-def _read_group(text, start):
-    """Đọc nội dung trong cặp ngoặc nhọn, hỗ trợ ngoặc lồng nhau."""
-    if start >= len(text) or text[start] != "{":
+def extract_braced_content(text, start):
+    """
+    Đọc nội dung trong cặp ngoặc nhọn cân bằng, hỗ trợ ngoặc lồng nhau.
+    start là vị trí của dấu { mở đầu.
+    Trả về (nội_dung, vị_trí_sau_dấu_đóng).
+    """
+    if start >= len(text) or text[start] != '{':
         return None, start
 
     depth = 0
     i = start
+    content_start = start + 1
 
     while i < len(text):
         char = text[i]
 
-        if char == "\\":
+        if char == '\\':
+            # Bỏ qua ký tự được escape, ví dụ \{ hoặc \}
             i += 2
             continue
 
-        if char == "{":
+        if char == '{':
             depth += 1
-        elif char == "}":
+        elif char == '}':
             depth -= 1
 
             if depth == 0:
-                return text[start + 1:i], i + 1
+                return text[content_start:i], i + 1
 
         i += 1
 
-    return None, len(text)
+    return None, start
 
 
-def _find_command(text, command, start=0):
-    """Tìm đúng lệnh LaTeX, không nhầm với lệnh có tên dài hơn."""
-    pattern = re.compile(
-        r"(?<!\\)\\"
-        + re.escape(command)
-        + r"(?![A-Za-z@])"
-    )
+def find_command_groups(text, command):
+    """
+    Tìm các nhóm ngoặc nhọn ngay sau một lệnh LaTeX.
+    Trả về danh sách (nội_dung, vị_trí_bắt_đầu, vị_trí_kết_thúc).
+    """
+    results = []
+    pattern = re.compile(r'\\' + re.escape(command) + r'\b')
+    for match in pattern.finditer(text):
+        pos = match.end()
 
-    match = pattern.search(text, start)
-    return match.start() if match else -1
-
-
-def _skip_spaces_and_comments(text, pos):
-    """Bỏ qua khoảng trắng và chú thích LaTeX."""
-    while pos < len(text):
-        if text[pos].isspace():
+        while pos < len(text) and text[pos].isspace():
             pos += 1
+
+        if pos >= len(text) or text[pos] != '{':
             continue
 
-        if text[pos] == "%":
-            newline = text.find("\n", pos)
+        content, end = extract_braced_content(text, pos)
+        if content is not None:
+            results.append((content, match.start(), end))
 
-            if newline < 0:
-                return len(text)
-
-            pos = newline + 1
-            continue
-
-        break
-
-    return pos
+    return results
 
 
-def _read_optional_argument(text, pos):
-    """Đọc đối số tùy chọn dạng [ ... ], có hỗ trợ ngoặc lồng."""
-    pos = _skip_spaces_and_comments(text, pos)
-
-    if pos >= len(text) or text[pos] != "[":
-        return None, pos
-
-    depth = 0
-    i = pos
-
-    while i < len(text):
-        if text[i] == "\\":
-            i += 2
-            continue
-
-        if text[i] == "[":
-            depth += 1
-        elif text[i] == "]":
-            depth -= 1
-
-            if depth == 0:
-                return text[pos + 1:i], i + 1
-
-        i += 1
-
-    return None, len(text)
-
-
-# ============================================================
-# CHUẨN HÓA LATEX
-# ============================================================
-
-def _normalize_math_content(text):
-    """Chuẩn hóa các cú pháp toán học theo quy ước của phần mềm."""
-
-    # Chuyển véc-tơ dạng mũi tên thành \vec.
-    text = re.sub(
-        r"\\overrightarrow\s*\{",
-        r"\\vec{",
-        text
-    )
-
-    # Thêm \displaystyle trước \int nếu chưa có.
-    text = re.sub(
-        r"(?<![A-Za-z])\\int\b",
-        r"\\displaystyle\\int",
-        text
-    )
-
-    # Tránh lặp \displaystyle nếu đã có sẵn.
-    text = re.sub(
-        r"(?:\\displaystyle\s*){2,}\\int",
-        r"\\displaystyle\\int",
-        text
-    )
-
-    # Chuẩn hóa vi phân dx, dy, dt, ... thành \mathrm{\,d}x.
-    # Không sửa các lệnh LaTeX có tên bắt đầu bằng d.
-    text = re.sub(
-        r"\\mathrm\s*\{\s*d\s*\}\s*([A-Za-z])",
-        r"\\mathrm{\\,d}\1",
-        text
-    )
-
-    text = re.sub(
-        r"(?<![A-Za-z\\])d([a-zA-Z])\b",
-        r"\\mathrm{\\,d}\1",
-        text
-    )
-
-    # Chuyển e thành \mathrm{e} trong vùng công thức.
-    # Không thay chữ e nằm trong tên lệnh LaTeX.
-    text = re.sub(
-        r"(?<![A-Za-z\\])e(?![A-Za-z])",
-        r"\\mathrm{e}",
-        text
-    )
-
-    # Chuẩn hóa hệ phương trình aligned đơn giản thành \heva.
-    # Chỉ chuyển đổi khi nội dung là hệ dạng nhiều dòng.
-    def convert_aligned(match):
-        content = match.group(1).strip()
-
-        if r"\begin{aligned}" in content:
-            return match.group(0)
-
-        rows = re.split(r"\\\\", content)
-        rows = [row.strip() for row in rows if row.strip()]
-
-        if len(rows) < 2:
-            return match.group(0)
-
-        # Không tự chuyển nếu hệ có cấu trúc căn chỉnh phức tạp.
-        if any(r"\begin{" in row or r"\end{" in row for row in rows):
-            return match.group(0)
-
-        return r"\heva{" + r" \\ ".join(rows) + "}"
-
-    text = re.sub(
-        r"\\left\s*\\\s*\{\s*"
-        r"\\begin\s*\{\s*aligned\s*\}"
-        r"(.*?)"
-        r"\\end\s*\{\s*aligned\s*\}"
-        r"\s*\\right\s*\.",
-        convert_aligned,
-        text,
-        flags=re.DOTALL
-    )
-
-    return text
-
-
-def _normalize_latex(text):
+def strip_tex_comments(text):
     """
-    Chuẩn hóa LaTeX trong nội dung câu hỏi.
-
-    Chỉ xử lý công thức nằm giữa $...$, $$...$$,
-    \\(...\\) hoặc \\[...\\].
+    Loại bỏ comment LaTeX nhưng giữ nguyên dấu % đã escape là \\%.
+    Dòng chứa Map ID dạng [2D3Y-2] không bị ảnh hưởng nếu viết ở comment.
     """
-    if not text:
-        return ""
+    cleaned = []
 
-    # Chuẩn hóa khoảng trắng và bỏ chú thích LaTeX.
-    text = re.sub(r"(?<!\\)%[^\n]*", "", text)
-    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    for line in text.splitlines():
+        output = []
+        i = 0
 
-    # Chuẩn hóa công thức trong dấu $...$.
-    def normalize_dollar_math(match):
-        delimiter = match.group(1)
-        content = match.group(2)
-        return delimiter + _normalize_math_content(content) + delimiter
+        while i < len(line):
+            if line[i] == '%' and (i == 0 or line[i - 1] != '\\'):
+                break
 
-    text = re.sub(
-        r"(\$\$?)(.*?)(\1)",
-        lambda m: (
-            m.group(1)
-            + _normalize_math_content(m.group(2))
-            + m.group(3)
-        ),
-        text,
-        flags=re.DOTALL
-    )
+            output.append(line[i])
+            i += 1
 
-    # Chuẩn hóa công thức dạng \( ... \) và \[ ... \].
-    text = re.sub(
-        r"(\\\()(.*?)(\\\))",
-        lambda m: (
-            m.group(1)
-            + _normalize_math_content(m.group(2))
-            + m.group(3)
-        ),
-        text,
-        flags=re.DOTALL
-    )
+        cleaned.append(''.join(output))
 
-    text = re.sub(
-        r"(\\\[)(.*?)(\\\])",
-        lambda m: (
-            m.group(1)
-            + _normalize_math_content(m.group(2))
-            + m.group(3)
-        ),
-        text,
-        flags=re.DOTALL
-    )
+    return '\n'.join(cleaned)
 
-    # Chuẩn hóa dấu : trong phương trình mặt phẳng, đường thẳng
-    # chưa tự động thay đổi tại đây vì cần xác định ngữ cảnh cụ thể.
 
+def normalize_math(text):
+    """Chuẩn hóa nhẹ nội dung toán học, không thay đổi cấu trúc câu hỏi."""
+    text = text.replace('\r\n', '\n').replace('\r', '\n')
+    text = re.sub(r'\\displaystyle\s*', r'\\displaystyle ', text)
+    text = re.sub(r'\\overrightarrow\s*\{([^{}]+)\}', r'\\vec{\1}', text)
     return text.strip()
 
 
-def _clean_latex(text):
-    """Làm sạch nội dung nhưng giữ lại cấu trúc LaTeX."""
-    return _normalize_latex(text)
+def normalize_answer_marker(text):
+    """Xóa dấu đánh đáp án đúng \\True, giữ nguyên nội dung phương án."""
+    return re.sub(r'\\True\b\s*', '', text).strip()
 
 
-# ============================================================
-# ĐỌC LỜI GIẢI
-# ============================================================
+def parse_choice_options(content):
+    """
+    Phân tích nội dung trong \\choice{...}{...}{...}{...}.
+    Trả về bốn phương án và ký hiệu đáp án đúng.
+    """
+    options = []
+    i = 0
 
-def _extract_solution(block):
-    """Lấy nội dung trong \\loigiai{...} nếu có."""
-    pos = _find_command(block, "loigiai")
+    while i < len(content):
+        while i < len(content) and content[i].isspace():
+            i += 1
 
-    if pos < 0:
-        return ""
-
-    brace_pos = pos + len(r"\loigiai")
-    brace_pos = _skip_spaces_and_comments(block, brace_pos)
-
-    if brace_pos >= len(block) or block[brace_pos] != "{":
-        return ""
-
-    solution, _ = _read_group(block, brace_pos)
-
-    if solution is None:
-        return ""
-
-    return _clean_latex(solution)
-
-
-# ============================================================
-# ĐỌC CÂU TRẮC NGHIỆM 4 PHƯƠNG ÁN
-# ============================================================
-
-def _extract_choices(text):
-    """Đọc bốn phương án trong lệnh \\choice."""
-    pos = _find_command(text, "choice")
-
-    if pos < 0:
-        return [], None
-
-    pos += len(r"\choice")
-    choices = []
-    correct_index = None
-
-    while pos < len(text):
-        pos = _skip_spaces_and_comments(text, pos)
-
-        if pos >= len(text) or text[pos] != "{":
+        if i >= len(content):
             break
 
-        content, next_pos = _read_group(text, pos)
+        if content[i] != '{':
+            # Cho phép nội dung phụ giữa các nhóm, nhưng không đọc nhầm.
+            i += 1
+            continue
 
-        if content is None:
+        option, end = extract_braced_content(content, i)
+        if option is None:
             break
 
-        is_correct = _find_command(content, "True") >= 0
+        options.append(option.strip())
+        i = end
 
-        content = re.sub(
-            r"(?<!\\)\\True(?![A-Za-z@])",
-            "",
-            content
+    if len(options) != 4:
+        return None, None, (
+            f'\\choice cần đúng 4 phương án, hiện tìm thấy {len(options)}.'
         )
 
-        content = _clean_latex(content).strip()
+    correct = []
+    cleaned_options = []
 
-        # Bỏ dấu chấm câu ở cuối phương án, không sửa dấu chấm
-        # nằm trong công thức hoặc nội dung bên trong.
-        content = re.sub(r"\s*\.\s*$", "", content)
+    for index, option in enumerate(options):
+        if re.search(r'\\True\b', option):
+            correct.append('ABCD'[index])
 
-        choices.append(content)
+        cleaned_options.append(normalize_answer_marker(option))
 
-        if is_correct:
-            if correct_index is not None:
-                return choices, "multiple_correct"
-
-            correct_index = len(choices) - 1
-
-        pos = next_pos
-
-        if len(choices) >= 4:
-            break
-
-    return choices, correct_index
-
-
-# ============================================================
-# ĐỌC CÂU TRẮC NGHIỆM ĐÚNG - SAI
-# ============================================================
-
-def _extract_true_false(text):
-    """
-    Đọc bốn ý trong \\choiceTF.
-
-    Quy ước:
-    - Có \\True: ý đúng.
-    - Không có \\True: ý sai.
-    """
-    pos = _find_command(text, "choiceTF")
-
-    if pos < 0:
-        return [], []
-
-    pos += len(r"\choiceTF")
-
-    statements = []
-    answers = []
-
-    while pos < len(text):
-        pos = _skip_spaces_and_comments(text, pos)
-
-        if pos >= len(text) or text[pos] != "{":
-            break
-
-        content, next_pos = _read_group(text, pos)
-
-        if content is None:
-            break
-
-        is_true = _find_command(content, "True") >= 0
-
-        content = re.sub(
-            r"(?<!\\)\\True(?![A-Za-z@])",
-            "",
-            content
+    if len(correct) != 1:
+        return None, None, (
+            'Mỗi câu trắc nghiệm phải có đúng một phương án chứa \\True.'
         )
 
-        content = _clean_latex(content).strip()
-        content = re.sub(r"\s*\.\s*$", "", content)
+    return cleaned_options, correct[0], None
 
-        statements.append(content)
-        answers.append("Đúng" if is_true else "Sai")
-
-        pos = next_pos
-
-        if len(statements) >= 4:
-            break
-
-    return statements, answers
-
-
-# ============================================================
-# NHẬN DIỆN HÌNH VẼ
-# ============================================================
-
-def _replace_figures_with_placeholder(text):
-    """
-    Thay môi trường hình vẽ TikZ và lệnh includegraphics bằng
-    dòng đánh dấu để người dùng bổ sung hình sau.
-
-    Nội dung bảng biến thiên hoặc dữ liệu khác trong câu vẫn
-    được giữ nguyên nếu không nằm trong các cấu trúc này.
-    """
-    placeholder = r"\textbf{HÌNH Ở ĐÂY}"
-
-    text = re.sub(
-        r"\\begin\s*\{\s*tikzpicture\s*\}.*?"
-        r"\\end\s*\{\s*tikzpicture\s*\}",
-        placeholder,
-        text,
-        flags=re.DOTALL
-    )
-
-    text = re.sub(
-        r"\\includegraphics(?:\s*\[[^\]]*\])?"
-        r"\s*\{[^{}]*\}",
-        placeholder,
-        text
-    )
-
-    return text
-
-
-# ============================================================
-# PHÂN TÍCH MỘT CÂU EX
-# ============================================================
-
-def _parse_ex_block(block, number):
-    """Phân tích một môi trường ex thành dữ liệu câu hỏi."""
-
-    solution = _extract_solution(block)
-
-    # --------------------------------------------------------
-    # Câu trả lời ngắn
-    # Hỗ trợ cả \\shortans và lỗi gõ \\shorans.
-    # --------------------------------------------------------
-    short_pos = _find_command(block, "shortans")
-
-    if short_pos < 0:
-        short_pos = _find_command(block, "shorans")
-
-    if short_pos >= 0:
-        question_text = block[:short_pos].strip()
-
-        arg_pos = short_pos + (
-            len(r"\shortans")
-            if _find_command(block, "shortans") >= 0
-            else len(r"\shorans")
-        )
-
-        _, arg_pos = _read_optional_argument(block, arg_pos)
-        arg_pos = _skip_spaces_and_comments(block, arg_pos)
-
-        answer_text = ""
-
-        if arg_pos < len(block) and block[arg_pos] == "{":
-            answer_text, _ = _read_group(block, arg_pos)
-
-        question_text = _replace_figures_with_placeholder(question_text)
-
-        if not question_text:
-            raise ValueError("nội dung câu hỏi trống")
-
-        return {
-            "question_type": "short_answer",
-            "question": _clean_latex(question_text),
-            "option_a": "",
-            "option_b": "",
-            "option_c": "",
-            "option_d": "",
-            "answer": _clean_latex(answer_text or ""),
-            "short_answer": _clean_latex(answer_text or ""),
-            "true_false_answers": [],
-            "explanation": solution,
-        }
-
-    # --------------------------------------------------------
-    # Câu đúng - sai
-    # --------------------------------------------------------
-    tf_pos = _find_command(block, "choiceTF")
-
-    if tf_pos >= 0:
-        question_text = block[:tf_pos].strip()
-        statements, answers = _extract_true_false(block[tf_pos:])
-
-        if not question_text:
-            raise ValueError("nội dung câu hỏi trống")
-
-        if len(statements) != 4:
-            raise ValueError(
-                f"cần đúng 4 ý đúng-sai, nhưng đọc được {len(statements)}"
-            )
-
-        question_text = _replace_figures_with_placeholder(question_text)
-
-        return {
-            "question_type": "true_false",
-            "question": _clean_latex(question_text),
-            "option_a": statements[0],
-            "option_b": statements[1],
-            "option_c": statements[2],
-            "option_d": statements[3],
-            "answer": "|".join(answers),
-            "short_answer": "",
-            "true_false_answers": answers,
-            "explanation": solution,
-        }
-
-    # --------------------------------------------------------
-    # Câu trắc nghiệm bốn phương án
-    # --------------------------------------------------------
-    choice_pos = _find_command(block, "choice")
-
-    if choice_pos >= 0:
-        question_text = block[:choice_pos].strip()
-        choices, correct_index = _extract_choices(block[choice_pos:])
-
-        if not question_text:
-            raise ValueError("nội dung câu hỏi trống")
-
-        if len(choices) != 4:
-            raise ValueError(
-                f"cần đúng 4 phương án, nhưng đọc được {len(choices)}"
-            )
-
-        if correct_index == "multiple_correct":
-            raise ValueError("có nhiều hơn một phương án chứa \\True")
-
-        if correct_index is None:
-            raise ValueError("chưa đánh dấu đáp án đúng bằng \\True")
-
-        question_text = _replace_figures_with_placeholder(question_text)
-
-        return {
-            "question_type": "multiple_choice",
-            "question": _clean_latex(question_text),
-            "option_a": choices[0],
-            "option_b": choices[1],
-            "option_c": choices[2],
-            "option_d": choices[3],
-            "answer": "ABCD"[correct_index],
-            "short_answer": "",
-            "true_false_answers": [],
-            "explanation": solution,
-        }
-
-    raise ValueError(
-        "không tìm thấy \\choice, \\choiceTF hoặc \\shortans"
-    )
-
-
-# ============================================================
-# PHÂN TÍCH CÂU TỰ LUẬN
-# ============================================================
-
-def _parse_bt_block(block, number):
-    """Phân tích môi trường bt thành câu tự luận."""
-
-    solution = _extract_solution(block)
-
-    # Loại phần lời giải khỏi đề bài.
-    solution_pos = _find_command(block, "loigiai")
-
-    if solution_pos >= 0:
-        question_text = block[:solution_pos].strip()
-    else:
-        question_text = block.strip()
-
-    if not question_text:
-        raise ValueError("nội dung đề bài tự luận trống")
-
-    question_text = _replace_figures_with_placeholder(question_text)
-
-    return {
-        "question_type": "essay",
-        "question": _clean_latex(question_text),
-        "option_a": "",
-        "option_b": "",
-        "option_c": "",
-        "option_d": "",
-        "answer": "",
-        "short_answer": "",
-        "true_false_answers": [],
-        "explanation": solution,
-    }
-
-
-# ============================================================
-# HÀM PHÂN TÍCH CHÍNH
-# ============================================================
 
 def parse_ex_test(raw):
     """
-    Phân tích file LaTeX, hỗ trợ:
+    Đọc các câu hỏi dạng:
+        \\begin{ex}
+        Nội dung câu hỏi
+        \\choice{...}{...}{...}{...}
+        \\loigiai{...}
+        \\end{ex}
 
-    1. Trắc nghiệm 4 phương án:
-       \\begin{ex} ... \\choice ... \\end{ex}
-
-    2. Trắc nghiệm đúng - sai:
-       \\begin{ex} ... \\choiceTF ... \\end{ex}
-
-    3. Trả lời ngắn:
-       \\begin{ex} ... \\shortans[0]{...} ... \\end{ex}
-
-    4. Tự luận:
-       \\begin{bt} ... \\loigiai{...} ... \\end{bt}
-
-    Trả về (questions, errors).
-
-    Mỗi câu vẫn có các trường cũ:
-    question, option_a, option_b, option_c, option_d,
-    answer, explanation.
-
-    Các trường bổ sung:
-    question_type, short_answer, true_false_answers.
+    Trả về:
+        questions: danh sách dictionary tương thích app.py
+        errors: danh sách lỗi đọc được.
     """
-
     questions = []
     errors = []
 
-    if not isinstance(raw, str) or not raw.strip():
-        return questions, ["File LaTeX trống."]
+    # Xóa comment để không đọc nhầm nội dung comment thành câu hỏi.
+    source = strip_tex_comments(raw)
 
-    # Nhận diện cả môi trường ex và bt.
+    # Tách từng môi trường ex.
     pattern = re.compile(
-        r"\\begin\s*\{\s*(ex|bt)\s*\}(.*?)"
-        r"\\end\s*\{\s*\1\s*\}",
+        r'\\begin\s*\{\s*ex\s*\}(.*?)\\end\s*\{\s*ex\s*\}',
         re.DOTALL
     )
 
-    blocks = list(pattern.finditer(raw))
+    blocks = list(pattern.finditer(source))
 
     if not blocks:
-        return questions, [
-            "Không tìm thấy môi trường "
-            "\\begin{ex}...\\end{ex} hoặc \\begin{bt}...\\end{bt}."
+        return [], [
+            'Không tìm thấy câu hỏi trong môi trường '
+            '\\begin{ex} ... \\end{ex}.'
         ]
 
     for number, match in enumerate(blocks, start=1):
-        env_name = match.group(1)
-        block = match.group(2).strip()
+        block = match.group(1).strip()
 
-        try:
-            if env_name == "ex":
-                question = _parse_ex_block(block, number)
-            else:
-                question = _parse_bt_block(block, number)
+        # Lấy lời giải nếu có.
+        explanations = find_command_groups(block, 'loigiai')
+        explanation = explanations[0][0].strip() if explanations else ''
 
-            question["source_number"] = number
-            questions.append(question)
+        # Nội dung câu hỏi là phần trước \choice.
+        choice_match = re.search(r'\\choice\b', block)
 
-        except Exception as exc:
-            errors.append(f"Câu {number}: {exc}.")
+        if not choice_match:
+            errors.append(
+                f'Câu {number}: không tìm thấy lệnh \\choice; '
+                'phiên bản này chỉ nhập câu trắc nghiệm 4 lựa chọn.'
+            )
+            continue
 
-    if not questions and not errors:
-        errors.append("Không đọc được câu hỏi nào trong file.")
+        question_text = block[:choice_match.start()].strip()
+
+        # Bỏ các lệnh chấm điểm hoặc khoảng cách thường gặp ở đầu câu.
+        question_text = re.sub(
+            r'^(?:\[[^\]]*\]\s*)+',
+            '',
+            question_text
+        )
+
+        # Tách bốn phương án từ phần sau \choice.
+        options_content = block[choice_match.end():]
+
+        # Chỉ xét phương án trước lời giải.
+        if explanations:
+            first_solution_pos = explanations[0][1]
+            options_content = block[
+                choice_match.end():first_solution_pos
+            ]
+
+        options, answer, error = parse_choice_options(options_content)
+
+        if error:
+            errors.append(f'Câu {number}: {error}')
+            continue
+
+        question_text = normalize_math(question_text)
+        explanation = normalize_math(explanation)
+
+        if not question_text:
+            errors.append(f'Câu {number}: nội dung câu hỏi đang trống.')
+            continue
+
+        questions.append({
+            'question': question_text,
+            'option_a': normalize_math(options[0]),
+            'option_b': normalize_math(options[1]),
+            'option_c': normalize_math(options[2]),
+            'option_d': normalize_math(options[3]),
+            'answer': answer,
+            'explanation': explanation
+        })
 
     return questions, errors
