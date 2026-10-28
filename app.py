@@ -43,7 +43,10 @@ class DBConnection:
     def executemany(self, sql, params):
         if self.is_postgres:
             sql = sql.replace('?', '%s')
-        return self.raw.executemany(sql, params)
+            with self.raw.cursor() as cur:
+                cur.executemany(sql, params)
+        else:
+            self.raw.executemany(sql, params)
 
     def __getattr__(self, name):
         return getattr(self.raw, name)
