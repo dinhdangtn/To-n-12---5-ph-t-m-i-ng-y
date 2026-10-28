@@ -1,1 +1,83 @@
-{% extends 'base.html' %}{% block content %}<div class="topline"><div><div class="eyebrow">HỌC SINH</div><h1>Xin chào, {{session.student_name}} 👋</h1><p>{{session.class_name}} · Chọn một chuyên đề để bắt đầu.</p></div><div class="stats"><div><b>{{stats.total}}</b><small>Câu đã làm</small></div><div><b>{{stats.correct}}</b><small>Câu đúng</small></div><div><b>{{wrong}}</b><small>Câu sai</small></div></div></div><h2>Chuyên đề</h2><div class="grid">{% for t in topics %}<a class="topic" href="/practice/{{t.id}}"><div class="icon">{% if 'Hàm' in t.name %}📈{% elif 'Tích' in t.name %}∫{% elif 'Oxyz' in t.name %}📐{% else %}🎲{% endif %}</div><h3>{{t.name}}</h3><p>{{t.n}} câu trong ngân hàng</p><span>Luyện ngay →</span></a>{% endfor %}</div><div class="section-card"><h2>❌ Câu sai của em</h2><p>Ôn lại những câu em từng làm chưa đúng.</p><a class="button" href="/wrong">Xem câu sai →</a></div>{% endblock %}
+
+{% extends 'base.html' %}
+
+{% block content %}
+
+<div class="topline">
+  <div>
+    <div class="eyebrow">HỌC SINH</div>
+    <h1>Xin chào, {{ session.student_name }} 👋</h1>
+    <p>{{ session.class_name }} · Chọn một chuyên đề để bắt đầu.</p>
+  </div>
+
+  <div class="stats">
+    <div>
+      <b>{{ stats.total }}</b>
+      <small>Câu đã làm</small>
+    </div>
+    <div>
+      <b>{{ stats.correct }}</b>
+      <small>Câu đúng</small>
+    </div>
+    <div>
+      <b>{{ wrong }}</b>
+      <small>Câu sai</small>
+    </div>
+  </div>
+</div>
+
+<!-- LUYỆN TẬP NGẪU NHIÊN -->
+<div class="section-card random-entry">
+  <div class="random-entry-content">
+    <div class="random-entry-icon">🎲</div>
+    <div>
+      <h2>Luyện tập ngẫu nhiên</h2>
+      <p>
+        Tạo đề 10 câu hỏi mới, chọn một chủ đề hoặc kết hợp
+        4 chủ đề theo tỉ lệ 3 – 3 – 2 – 2.
+      </p>
+      <p>
+        Hệ thống ưu tiên những câu hỏi chưa được sử dụng
+        trong các lượt luyện tập ngẫu nhiên trước đó.
+      </p>
+      <a class="button random-entry-button"
+         href="{{ url_for('practice_random') }}">
+        Bắt đầu luyện tập →
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- DANH SÁCH CHUYÊN ĐỀ -->
+<h2>Chuyên đề</h2>
+
+<div class="grid">
+  {% for t in topics %}
+  <a class="topic" href="/practice/{{ t.id }}">
+    <div class="icon">
+      {% if 'Hàm' in t.name %}
+        📈
+      {% elif 'Tích' in t.name %}
+        ∫
+      {% elif 'Oxyz' in t.name %}
+        📐
+      {% else %}
+        🎲
+      {% endif %}
+    </div>
+
+    <h3>{{ t.name }}</h3>
+    <p>{{ t.n }} câu trong ngân hàng</p>
+    <span>Luyện ngay →</span>
+  </a>
+  {% endfor %}
+</div>
+
+<!-- CÂU HỎI LÀM SAI -->
+<div class="section-card">
+  <h2>❌ Câu sai của em</h2>
+  <p>Ôn lại những câu em từng làm chưa đúng.</p>
+  <a class="button" href="/wrong">Xem câu sai →</a>
+</div>
+
+{% endblock %}
