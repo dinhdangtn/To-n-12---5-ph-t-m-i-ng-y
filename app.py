@@ -353,3 +353,49 @@ def teacher_logout(): session.pop('teacher',None); return redirect(url_for('teac
 if __name__ == '__main__':
     init_db()
     app.run(host='0.0.0.0', port=int(os.environ.get('PORT', '5000')), debug=False)
+@app.route("/teacher")
+def teacher():
+    if not session.get("teacher"):
+        return redirect("/teacher/login")
+
+    students = db.execute("""
+        SELECT
+            s.*,
+            COUNT(a.id) AS attempts,
+            COALESCE(
+                ROUND(
+                    100.0 * SUM(
+                        CASE WHEN a.is_correct = 1 THEN 1 ELSE 0 END
+                    ) / NULLIF(COUNT(a.id), 0),
+                    0
+                ),
+                0
+            ) AS accuracy
+        FROM students s
+        LEFT JOIN attempts a ON a.student_id = s.id
+        GROUP BY s.id
+        ORDER BY s.name
+    """).fetchall()
+
+    topics = db.execute(
+        "SELECT * FROM topics ORDER BY name"
+    ).fetchall()
+
+    total_questions = db.execute(
+        "SELECT COUNT(*) AS total FROM questions"
+    ).fetchone()["total"]
+
+    questions = db.execute("""
+        SELECT q.*, t.name AS topic_name
+        FROM questions q
+        LEFT JOIN topics t ON t.id = q.topic_id
+        ORDER BY q.id DESC
+    """).fetchall()
+
+    return render_template(
+        "dashboard.html",
+        students=students,
+        topics=topics,
+        total_questions=total_questions,
+        questions=questions
+    )
