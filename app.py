@@ -224,13 +224,27 @@ def home():
     if session.get('student_id'): return redirect(url_for('student_home'))
     return render_template('login.html')
 
-@app.route('/login', methods=['POST'])
+@app.route('/login', methods=['GET', 'POST'])
 def login():
-    code = request.form.get('code','').strip().upper()
-    con=db(); s=con.execute('SELECT * FROM students WHERE code=? AND active=1',(code,)).fetchone(); con.close()
+    # Cho phép GET để mở trực tiếp /login mà không bị lỗi 405.
+    if request.method == 'GET':
+        return redirect(url_for('home'))
+
+    code = request.form.get('code', '').strip().upper()
+    con = db()
+    s = con.execute(
+        'SELECT * FROM students WHERE code=? AND active=1',
+        (code,)
+    ).fetchone()
+    con.close()
+
     if not s:
-        flash('Mã học sinh không hợp lệ hoặc đã bị khóa.','error'); return redirect(url_for('home'))
-    session['student_id']=s['id']; session['student_name']=s['name']; session['class_name']=s['class_name']
+        flash('Mã học sinh không hợp lệ hoặc đã bị khóa.', 'error')
+        return redirect(url_for('home'))
+
+    session['student_id'] = s['id']
+    session['student_name'] = s['name']
+    session['class_name'] = s['class_name']
     return redirect(url_for('student_home'))
 
 @app.route('/logout')
@@ -278,11 +292,82 @@ def teacher_login():
 @app.route('/teacher')
 @teacher_required
 def dashboard():
-    con=db();
-    students=con.execute('''SELECT s.*, COUNT(a.id) attempts, COALESCE(ROUND(100.0*SUM(a.is_correct)/NULLIF(COUNT(a.id),0),1),0) accuracy FROM students s LEFT JOIN attempts a ON a.student_id=s.id GROUP BY s.id ORDER BY s.class_name,s.name''').fetchall()
-    topics=con.execute('SELECT t.*, COUNT(q.id) n FROM topics t LEFT JOIN questions q ON q.topic_id=t.id GROUP BY t.id').fetchall()
-    totals=con.execute('SELECT COUNT(*) questions FROM questions').fetchone()['questions']
-    con.close(); return render_template('dashboard.html',students=students,topics=topics,total_questions=totals)
+    search = request.args.get('search', '').strip()
+    topic_id = request.args.get('topic_id', '').strip()
+
+    con = db()
+
+    students = con.execute('''
+        SELECT
+            s.*,
+            COUNT(a.id) AS attempts,
+            COALESCE(
+                ROUND(
+                    100.0 * SUM(a.is_correct) / NULLIF(COUNT(a.id), 0),
+                    1
+                ),
+                0
+            ) AS accuracy
+        FROM students s
+        LEFT JOIN attempts a ON a.student_id = s.id
+        GROUP BY s.id
+        ORDER BY s.class_name, s.name
+    ''').fetchall()
+
+    topics = con.execute('''
+        SELECT t.*, COUNT(q.id) AS n
+        FROM topics t
+        LEFT JOIN questions q ON q.topic_id = t.id
+        GROUP BY t.id
+        ORDER BY t.name
+    ''').fetchall()
+
+    totals = con.execute(
+        'SELECT COUNT(*) AS questions FROM questions'
+    ).fetchone()['questions']
+
+    sql = '''
+        SELECT q.*, t.name AS topic_name
+        FROM questions q
+        LEFT JOIN topics t ON t.id = q.topic_id
+        WHERE 1=1
+    '''
+    params = []
+
+    if search:
+        like = f'%{search}%'
+        sql += '''
+            AND (
+                q.question LIKE ?
+                OR q.option_a LIKE ?
+                OR q.option_b LIKE ?
+                OR q.option_c LIKE ?
+                OR q.option_d LIKE ?
+                OR q.explanation LIKE ?
+            )
+        '''
+        params.extend([like] * 6)
+
+    if topic_id:
+        try:
+            int(topic_id)
+            sql += ' AND q.topic_id = ?'
+            params.append(topic_id)
+        except ValueError:
+            topic_id = ''
+
+    sql += ' ORDER BY q.id DESC'
+
+    questions = con.execute(sql, tuple(params)).fetchall()
+    con.close()
+
+    return render_template(
+        'dashboard.html',
+        students=students,
+        topics=topics,
+        total_questions=totals,
+        questions=questions
+    )
 
 @app.route('/teacher/students/add', methods=['POST'])
 @teacher_required
@@ -347,6 +432,18 @@ def add_question():
 @app.route('/teacher/logout')
 def teacher_logout(): session.pop('teacher',None); return redirect(url_for('teacher_login'))
 
-if __name__ == '__main__':
+# Khởi tạo database cả khi chạy bằng Gunicorn trên Render.
+try:
     init_db()
-    app.run(host='0.0.0.0', port=int(os.environ.get('PORT', '5000')), debug=False)
+except Exception:
+    app.logger.exception('Database initialization failed')
+    if os.environ.get('RENDER'):
+        raise
+
+
+if __name__ == '__main__':
+    app.run(
+        host='0.0.0.0',
+        port=int(os.environ.get('PORT', '5000')),
+        debug=False
+    )
