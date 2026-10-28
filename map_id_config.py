@@ -1,11 +1,12 @@
 
-import re
 from pathlib import Path
 
 
-CONFIG_FILE = Path(__file__).with_name("map_id_config.txt")
+BASE_DIR = Path(__file__).resolve().parent
+CONFIG_FILE = BASE_DIR / "map_id_config.txt"
 
-LEVELS = {
+# Số dấu gạch ngang đầu dòng tương ứng với từng cấp phân loại.
+LEVEL_BY_DASHES = {
     1: "grade",
     4: "subject",
     7: "chapter",
@@ -13,65 +14,80 @@ LEVELS = {
     13: "form",
 }
 
-LEVEL_LABELS = {
+LEVEL_NAMES = {
     "grade": "Lớp",
-    "subject": "Môn",
+    "subject": "Phân môn",
     "chapter": "Chương",
     "lesson": "Bài",
-    "form": "Dạng",
-}
-
-DIFFICULTIES = {
-    "N": "Nhận biết",
-    "H": "Thông hiểu",
-    "V": "Vận dụng",
-    "C": "Vận dụng cao",
+    "form": "Dạng bài",
 }
 
 
 def load_map_config():
     """
-    Đọc cấu hình phân cấp từ map_id_config.txt.
+    Đọc map_id_config.txt và chuyển thành danh sách các nút phân cấp.
 
-    Mỗi dòng có dạng:
+    Mỗi dòng dữ liệu cần có dạng:
     -[0] Lớp 10
     ----[D] Đại số/Thống kê 10
     -------[1] Mệnh đề. Tập hợp
     ----------[1] Mệnh đề
     -------------[1] Xác định mệnh đề
+
+    Số dấu gạch ngang xác định cấp phân loại.
+    Các dòng bắt đầu bằng % hoặc dòng trống được bỏ qua.
     """
+
     if not CONFIG_FILE.exists():
         raise FileNotFoundError(
-            f"Không tìm thấy file cấu hình: {CONFIG_FILE.name}"
+            f"Không tìm thấy file cấu hình: {CONFIG_FILE}"
         )
 
     nodes = []
-    stack = {}
+    stack = []
 
-    pattern = re.compile(r"^(-+)\[([^\]]+)\]\s*(.*?)\s*$")
+    with CONFIG_FILE.open("r", encoding="utf-8-sig") as file:
+        lines = file.readlines()
 
-    for line_number, raw_line in enumerate(
-        CONFIG_FILE.read_text(encoding="utf-8-sig").splitlines(),
-        start=1,
-    ):
-        line = raw_line.strip()
+    for line_number, raw_line in enumerate(lines, start=1):
+        line = raw_line.rstrip("\r\n")
 
-        if not line or line.startswith("%"):
+        if not line.strip():
             continue
 
-        match = pattern.match(line)
-        if not match:
+        stripped = line.strip()
+
+        if stripped.startswith("%"):
             continue
 
-        dash_count = len(match.group(1))
-        code = match.group(2).strip()
-        name = match.group(3).strip()
+        dash_count = len(line) - len(line.lstrip("-"))
 
-        if dash_count not in LEVELS:
-            continue
+        if dash_count not in LEVEL_BY_DASHES:
+            raise ValueError(
+                f"Dòng {line_number}: số dấu gạch ngang không hợp lệ. "
+                f"Tìm thấy {dash_count}; các cấp hợp lệ là "
+                f"{', '.join(map(str, LEVEL_BY_DASHES))}."
+            )
 
-        level = LEVELS[dash_count]
-        parent_level = {
+        level = LEVEL_BY_DASHES[dash_count]
+        content = line[dash_count:].strip()
+
+        if not content.startswith("[") or "]" not in content:
+            raise ValueError(
+                f"Dòng {line_number}: thiếu mã trong dấu ngoặc vuông. "
+                "Ví dụ: ----[D] Đại số."
+            )
+
+        close_index = content.find("]")
+        code = content[1:close_index].strip()
+        name = content[close_index + 1:].strip()
+
+        if not code or not name:
+            raise ValueError(
+                f"Dòng {line_number}: mã hoặc tên phân loại đang trống."
+            )
+
+        expected_parent = {
             "grade": None,
             "subject": "grade",
             "chapter": "subject",
@@ -79,155 +95,181 @@ def load_map_config():
             "form": "lesson",
         }[level]
 
-        parent = stack.get(parent_level) if parent_level else None
+        while stack and stack[-1]["dash_count"] >= dash_count:
+            stack.pop()
+
+        parent = stack[-1] if stack else None
+
+        if expected_parent is None:
+            if parent is not None:
+                raise ValueError(
+                    f"Dòng {line_number}: cấp Lớp không hợp lệ."
+                )
+        else:
+            if parent is None or parent["level"] != expected_parent:
+                raise ValueError(
+                    f"Dòng {line_number}: cấp {LEVEL_NAMES[level]} "
+                    f"phải nằm dưới cấp {LEVEL_NAMES[expected_parent]}."
+                )
 
         node = {
             "level": level,
             "code": code,
             "name": name,
-            "parent": parent,
             "line": line_number,
+            "dash_count": dash_count,
+            "parent": parent,
+            "parent_line": parent["line"] if parent else None,
         }
 
         nodes.append(node)
-        stack[level] = node
-
-        # Xóa các cấp con cũ để tránh gắn nhầm cha
-        descendants = {
-            "grade": ["subject", "chapter", "lesson", "form"],
-            "subject": ["chapter", "lesson", "form"],
-            "chapter": ["lesson", "form"],
-            "lesson": ["form"],
-            "form": [],
-        }
-
-        for child_level in descendants[level]:
-            stack.pop(child_level, None)
+        stack.append(node)
 
     if not nodes:
         raise ValueError(
-            "Không đọc được danh mục Map ID. "
-            "Hãy kiểm tra cấu trúc trong map_id_config.txt."
+            "File map_id_config.txt chưa có dữ liệu phân loại."
         )
 
     return nodes
 
 
-def get_options(level, parent=None):
-    """Lấy danh sách lựa chọn của một cấp, theo cấp cha."""
+def validate_map_selection(
+    grade_code,
+    subject_code,
+    chapter_code,
+    lesson_code,
+    form_code=None,
+):
+    """Kiểm tra các mã được chọn có nằm đúng nhánh phân cấp không."""
+
     nodes = load_map_config()
 
-    return [
-        node
-        for node in nodes
-        if node["level"] == level
-        and node["parent"] == parent
-    ]
+    grade_code = str(grade_code or "").strip()
+    subject_code = str(subject_code or "").strip()
+    chapter_code = str(chapter_code or "").strip()
+    lesson_code = str(lesson_code or "").strip()
+    form_code = str(form_code or "").strip()
 
+    selected = {
+        "grade": grade_code,
+        "subject": subject_code,
+        "chapter": chapter_code,
+        "lesson": lesson_code,
+    }
 
-def build_map_id(grade, subject, chapter, difficulty, lesson, form=None):
-    """
-    Tạo Map ID5 hoặc Map ID6.
+    if form_code:
+        selected["form"] = form_code
 
-    Ví dụ:
-    build_map_id("2", "D", "1", "V", "4")
-    -> 2D1V4
+    by_line = {node["line"]: node for node in nodes}
+    selected_nodes = {}
 
-    build_map_id("2", "D", "1", "V", "4", "1")
-    -> 2D1V4-1
-    """
-    grade = str(grade).strip()
-    subject = str(subject).strip()
-    chapter = str(chapter).strip()
-    difficulty = str(difficulty).strip().upper()
-    lesson = str(lesson).strip()
+    for level, code in selected.items():
+        matches = [
+            node for node in nodes
+            if node["level"] == level and node["code"] == code
+        ]
 
-    if difficulty not in DIFFICULTIES:
-        raise ValueError("Mức độ phải là N, H, V hoặc C.")
+        if not matches:
+            raise ValueError(
+                f"Mã {LEVEL_NAMES[level]} '{code}' không tồn tại."
+            )
 
-    for value, label in [
-        (grade, "Lớp"),
-        (subject, "Môn"),
-        (chapter, "Chương"),
-        (lesson, "Bài"),
-    ]:
-        if not value or not re.fullmatch(r"[A-Za-z0-9]+", value):
-            raise ValueError(f"Mã {label.lower()} không hợp lệ.")
+        valid_matches = []
 
-    map_id = f"{grade}{subject}{chapter}{difficulty}{lesson}"
+        for node in matches:
+            parent = node["parent"]
+            expected_parent_level = {
+                "grade": None,
+                "subject": "grade",
+                "chapter": "subject",
+                "lesson": "chapter",
+                "form": "lesson",
+            }[level]
 
-    if form is not None and str(form).strip():
-        form = str(form).strip()
+            if expected_parent_level is None:
+                valid_matches.append(node)
+                continue
 
-        if not re.fullmatch(r"[A-Za-z0-9]+", form):
-            raise ValueError("Mã dạng không hợp lệ.")
+            selected_parent = selected_nodes.get(expected_parent_level)
 
-        map_id += f"-{form}"
+            if (
+                parent is not None
+                and selected_parent is not None
+                and parent["line"] == selected_parent["line"]
+            ):
+                valid_matches.append(node)
 
-    return map_id
+        if len(valid_matches) != 1:
+            raise ValueError(
+                f"Mã {LEVEL_NAMES[level]} '{code}' không thuộc đúng "
+                "nhánh phân loại đã chọn hoặc bị trùng mã trong cùng nhánh."
+            )
 
+        selected_nodes[level] = valid_matches[0]
 
-def validate_map_selection(grade, subject, chapter, lesson, form=None):
-    """Kiểm tra các mã được chọn có tồn tại đúng trong cây phân cấp."""
-    nodes = load_map_config()
+    if form_code:
+        form_matches = [
+            node for node in nodes
+            if node["level"] == "form"
+            and node["code"] == form_code
+            and node["parent_line"] == selected_nodes["lesson"]["line"]
+        ]
 
-    grade_node = next(
-        (
-            n for n in nodes
-            if n["level"] == "grade" and n["code"] == str(grade)
-        ),
-        None,
-    )
-    if not grade_node:
-        raise ValueError("Mã lớp không tồn tại trong cấu hình.")
-
-    subject_node = next(
-        (
-            n for n in nodes
-            if n["level"] == "subject"
-            and n["code"] == str(subject)
-            and n["parent"] == grade_node
-        ),
-        None,
-    )
-    if not subject_node:
-        raise ValueError("Môn không thuộc lớp đã chọn.")
-
-    chapter_node = next(
-        (
-            n for n in nodes
-            if n["level"] == "chapter"
-            and n["code"] == str(chapter)
-            and n["parent"] == subject_node
-        ),
-        None,
-    )
-    if not chapter_node:
-        raise ValueError("Chương không thuộc môn đã chọn.")
-
-    lesson_node = next(
-        (
-            n for n in nodes
-            if n["level"] == "lesson"
-            and n["code"] == str(lesson)
-            and n["parent"] == chapter_node
-        ),
-        None,
-    )
-    if not lesson_node:
-        raise ValueError("Bài không thuộc chương đã chọn.")
-
-    if form is not None and str(form).strip():
-        form_node = next(
-            (
-                n for n in nodes
-                if n["level"] == "form"
-                and n["code"] == str(form)
-                and n["parent"] == lesson_node
-            ),
-            None,
-        )
-        if not form_node:
-            raise ValueError("Dạng không thuộc bài đã chọn.")
+        if len(form_matches) != 1:
+            raise ValueError(
+                f"Dạng bài '{form_code}' không thuộc bài đã chọn."
+            )
 
     return True
+
+
+def build_map_id(
+    grade_code,
+    subject_code,
+    chapter_code,
+    difficulty,
+    lesson_code,
+    form_code=None,
+):
+    """
+    Tạo Map ID theo quy ước:
+    Map ID5 = mã lớp + phân môn + chương + mức độ + bài
+    Map ID6 = Map ID5 + '-' + mã dạng bài
+
+    Ví dụ minh họa: 2D1V4 hoặc 2D1V4-1.
+    """
+
+    grade_code = str(grade_code or "").strip()
+    subject_code = str(subject_code or "").strip()
+    chapter_code = str(chapter_code or "").strip()
+    difficulty = str(difficulty or "").strip().upper()
+    lesson_code = str(lesson_code or "").strip()
+    form_code = str(form_code or "").strip()
+
+    if not all([
+        grade_code,
+        subject_code,
+        chapter_code,
+        lesson_code,
+    ]):
+        raise ValueError(
+            "Vui lòng chọn đầy đủ Lớp, Phân môn, Chương và Bài."
+        )
+
+    if difficulty not in {"N", "H", "V", "C"}:
+        raise ValueError(
+            "Mức độ phải là N, H, V hoặc C."
+        )
+
+    map_id = (
+        grade_code
+        + subject_code
+        + chapter_code
+        + difficulty
+        + lesson_code
+    )
+
+    if form_code:
+        map_id += "-" + form_code
+
+    return map_id
