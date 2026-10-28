@@ -7,6 +7,7 @@ import sqlite3
 import os
 import secrets
 import random
+import re
 from functools import wraps
 from urllib.parse import urlparse, parse_qsl, urlencode, urlunparse
 
@@ -112,6 +113,68 @@ def db():
     return DBConnection(raw, is_postgres=False)
 
 
+def ensure_map_id_column(con):
+    """Bổ sung cột map_id an toàn, không xóa dữ liệu cũ."""
+
+    if con.is_postgres:
+        con.execute("""
+            ALTER TABLE questions
+            ADD COLUMN IF NOT EXISTS map_id TEXT
+        """)
+    else:
+        columns = [
+            row['name']
+            for row in con.execute(
+                'PRAGMA table_info(questions)'
+            ).fetchall()
+        ]
+
+        if 'map_id' not in columns:
+            con.execute(
+                'ALTER TABLE questions ADD COLUMN map_id TEXT'
+            )
+
+
+def extract_map_id(raw):
+    """
+    Đọc Map ID được đánh dấu trong file LaTeX.
+
+    Ví dụ:
+        [2D3Y-2]
+
+    Chỉ chấp nhận một Map ID trong file.
+    Không có mã hoặc có nhiều mã khác nhau thì báo lỗi.
+    """
+
+    # Mã gồm: chữ số + chữ + chữ số + chữ,
+    # tùy chọn thêm hậu tố dạng bài như -2.
+    pattern = re.compile(
+        r'(?<![A-Za-z0-9])'
+        r'\[(\d+[A-Za-z]\d+[A-Za-z](?:-\d+)?)\]'
+        r'(?![A-Za-z0-9])'
+    )
+
+    found = pattern.findall(raw)
+    unique_ids = list(dict.fromkeys(
+        value.upper() for value in found
+    ))
+
+    if not unique_ids:
+        raise ValueError(
+            'Không tìm thấy Map ID trong file .tex. '
+            'Hãy kiểm tra mã có dạng [2D3Y-2].'
+        )
+
+    if len(unique_ids) > 1:
+        raise ValueError(
+            'File .tex chứa nhiều Map ID khác nhau: '
+            + ', '.join(unique_ids)
+            + '. Mỗi file nhập phải sử dụng chung một Map ID.'
+        )
+
+    return unique_ids[0]
+
+
 def init_db():
     con = db()
 
@@ -140,7 +203,8 @@ def init_db():
           option_d TEXT NOT NULL,
           answer TEXT NOT NULL CHECK(answer IN ('A','B','C','D')),
           explanation TEXT NOT NULL DEFAULT '',
-          difficulty TEXT NOT NULL DEFAULT 'Thông hiểu'
+          difficulty TEXT NOT NULL DEFAULT 'Thông hiểu',
+          map_id TEXT
         );
 
         CREATE TABLE IF NOT EXISTS attempts (
@@ -200,6 +264,7 @@ def init_db():
           answer TEXT NOT NULL CHECK(answer IN ('A','B','C','D')),
           explanation TEXT NOT NULL DEFAULT '',
           difficulty TEXT NOT NULL DEFAULT 'Thông hiểu',
+          map_id TEXT,
           FOREIGN KEY(topic_id) REFERENCES topics(id)
         );
 
@@ -234,6 +299,9 @@ def init_db():
           FOREIGN KEY(question_id) REFERENCES questions(id)
         );
         ''')
+
+    # Hỗ trợ cả cơ sở dữ liệu đã tồn tại từ phiên bản cũ.
+    ensure_map_id_column(con)
 
     topic_count = con.execute(
         'SELECT COUNT(*) AS n FROM topics'
@@ -611,7 +679,6 @@ def practice_random():
         return redirect(url_for('practice_random'))
 
     try:
-        # Ghi nhận các câu đã dùng để những lượt sau không lấy lại.
         con.executemany(
             '''
             INSERT INTO random_practice_history(student_id, question_id)
@@ -635,7 +702,6 @@ def practice_random():
 
     con.close()
 
-    # Tương thích với practice.html đang sử dụng.
     topic_for_template = {
         'id': 0,
         'name': title
@@ -774,10 +840,11 @@ def dashboard():
                 OR LOWER(q.option_b) LIKE LOWER(?)
                 OR LOWER(q.option_c) LIKE LOWER(?)
                 OR LOWER(q.option_d) LIKE LOWER(?)
+                OR LOWER(COALESCE(q.map_id, '')) LIKE LOWER(?)
             )
         '''
         keyword = '%' + search + '%'
-        params.extend([keyword] * 5)
+        params.extend([keyword] * 6)
 
     if topic_id:
         try:
@@ -880,6 +947,13 @@ def import_tex_questions():
         )
         return redirect(url_for('dashboard'))
 
+    # Đọc Map ID đã đánh dấu trong file LaTeX.
+    try:
+        map_id = extract_map_id(raw)
+    except ValueError as exc:
+        flash(str(exc), 'error')
+        return redirect(url_for('dashboard'))
+
     questions, errors = parse_ex_test(raw)
 
     if not questions:
@@ -904,9 +978,10 @@ def import_tex_questions():
             con.execute('''
                 INSERT INTO questions(
                     topic_id, question, option_a, option_b,
-                    option_c, option_d, answer, explanation, difficulty
+                    option_c, option_d, answer, explanation,
+                    difficulty, map_id
                 )
-                VALUES(?,?,?,?,?,?,?,?,?)
+                VALUES(?,?,?,?,?,?,?,?,?,?)
             ''', (
                 topic_id,
                 question['question'],
@@ -916,7 +991,8 @@ def import_tex_questions():
                 question['option_d'],
                 question['answer'],
                 question['explanation'],
-                difficulty
+                difficulty,
+                map_id
             ))
 
         con.commit()
@@ -934,7 +1010,8 @@ def import_tex_questions():
     con.close()
 
     message = (
-        f'Đã nhập thành công {len(questions)} câu hỏi từ file .tex.'
+        f'Đã nhập thành công {len(questions)} câu hỏi '
+        f'với Map ID [{map_id}].'
     )
 
     if errors:
@@ -967,7 +1044,10 @@ def add_question():
         for key in keys
     ]
 
-    topic_id, question, option_a, option_b, option_c, option_d, answer = data[:7]
+    (
+        topic_id, question, option_a, option_b,
+        option_c, option_d, answer
+    ) = data[:7]
 
     if not all(data[:7]):
         flash('Vui lòng điền đầy đủ câu hỏi và bốn phương án.', 'error')
@@ -1018,8 +1098,16 @@ def teacher_logout():
     return redirect(url_for('teacher_login'))
 
 
-if __name__ == '__main__':
+# Khởi tạo cơ sở dữ liệu khi ứng dụng được nạp,
+# phù hợp cả môi trường chạy trực tiếp và máy chủ WSGI.
+try:
     init_db()
+except Exception:
+    app.logger.exception('Không thể khởi tạo cơ sở dữ liệu')
+    raise
+
+
+if __name__ == '__main__':
     app.run(
         host='0.0.0.0',
         port=int(os.environ.get('PORT', '5000')),
