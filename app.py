@@ -6,6 +6,7 @@ from flask import (
 import sqlite3
 import os
 import secrets
+import random
 from functools import wraps
 from urllib.parse import urlparse, parse_qsl, urlencode, urlunparse
 
@@ -159,6 +160,14 @@ def init_db():
           class_name TEXT NOT NULL,
           created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
+
+        CREATE TABLE IF NOT EXISTS random_practice_history (
+          id BIGSERIAL PRIMARY KEY,
+          student_id BIGINT NOT NULL REFERENCES students(id),
+          question_id BIGINT NOT NULL REFERENCES questions(id),
+          used_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE(student_id, question_id)
+        );
         '''
 
         for statement in schema.split(';'):
@@ -214,6 +223,16 @@ def init_db():
           created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
           FOREIGN KEY(topic_id) REFERENCES topics(id)
         );
+
+        CREATE TABLE IF NOT EXISTS random_practice_history (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          student_id INTEGER NOT NULL,
+          question_id INTEGER NOT NULL,
+          used_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE(student_id, question_id),
+          FOREIGN KEY(student_id) REFERENCES students(id),
+          FOREIGN KEY(question_id) REFERENCES questions(id)
+        );
         ''')
 
     topic_count = con.execute(
@@ -258,44 +277,44 @@ def init_db():
         questions = [
             (
                 topics['Hàm số'],
-                'Cho hàm số f(x)=x³−3x²+2. Số điểm cực trị của hàm số là?',
+                'Cho hàm số $f(x)=x^3-3x^2+2$. Số điểm cực trị của hàm số là?',
                 '0', '1', '2', '3', 'C',
-                "f'(x)=3x(x−2), có hai nghiệm phân biệt và đổi dấu qua mỗi nghiệm nên hàm số có 2 điểm cực trị.",
+                "$f'(x)=3x(x-2)$, có hai nghiệm phân biệt và đổi dấu qua mỗi nghiệm nên hàm số có 2 điểm cực trị.",
                 'Nhận biết'
             ),
             (
                 topics['Hàm số'],
-                'Giá trị nhỏ nhất của hàm số f(x)=x²−4x+5 trên R là?',
+                'Giá trị nhỏ nhất của hàm số $f(x)=x^2-4x+5$ trên $\\mathbb{R}$ là?',
                 '0', '1', '2', '4', 'B',
-                'f(x)=(x−2)²+1 nên giá trị nhỏ nhất là 1.',
+                '$f(x)=(x-2)^2+1$ nên giá trị nhỏ nhất là 1.',
                 'Thông hiểu'
             ),
             (
                 topics['Nguyên hàm – Tích phân'],
-                'Một nguyên hàm của f(x)=2x+3 là?',
-                'x²+3x+C', '2x²+3x+C', 'x²+3+C', '2x+3x+C', 'A',
-                '∫(2x+3)dx=x²+3x+C.',
+                'Một nguyên hàm của $f(x)=2x+3$ là?',
+                '$x^2+3x+C$', '$2x^2+3x+C$', '$x^2+3+C$', '$2x+3x+C$', 'A',
+                '$\\int(2x+3)\\,dx=x^2+3x+C$.',
                 'Nhận biết'
             ),
             (
                 topics['Nguyên hàm – Tích phân'],
-                'Tính ∫₀¹ 2x dx bằng?',
+                'Tính $\\int_0^1 2x\\,dx$ bằng?',
                 '0', '1', '2', '4', 'B',
-                'Nguyên hàm của 2x là x²; x²|₀¹=1.',
+                'Nguyên hàm của $2x$ là $x^2$; $x^2\\big|_0^1=1$.',
                 'Nhận biết'
             ),
             (
                 topics['Oxyz'],
-                'Trong không gian Oxyz, mặt phẳng x+2y−z+3=0 có một vectơ pháp tuyến là?',
-                '(1;2;−1)', '(1;−2;−1)', '(2;1;−1)', '(1;2;1)', 'A',
-                'Các hệ số của x,y,z tạo thành vectơ pháp tuyến (1;2;−1).',
+                'Trong không gian $Oxyz$, mặt phẳng $x+2y-z+3=0$ có một vectơ pháp tuyến là?',
+                '$(1;2;-1)$', '$(1;-2;-1)$', '$(2;1;-1)$', '$(1;2;1)$', 'A',
+                'Các hệ số của $x,y,z$ tạo thành vectơ pháp tuyến $(1;2;-1)$.',
                 'Nhận biết'
             ),
             (
                 topics['Xác suất'],
                 'Một hộp có 3 bi đỏ và 2 bi xanh. Lấy ngẫu nhiên 1 bi. Xác suất lấy được bi đỏ là?',
-                '2/5', '3/5', '1/2', '3/2', 'B',
-                'Có 3 kết quả đỏ trên tổng 5 viên bi nên xác suất là 3/5.',
+                '$\\frac{2}{5}$', '$\\frac{3}{5}$', '$\\frac{1}{2}$', '$\\frac{3}{2}$', 'B',
+                'Có 3 kết quả đỏ trên tổng 5 viên bi nên xác suất là $\\frac{3}{5}$.',
                 'Nhận biết'
             )
         ]
@@ -442,6 +461,11 @@ def practice(topic_id):
         (topic_id,)
     ).fetchone()
 
+    if not topic:
+        con.close()
+        flash('Chủ đề không tồn tại.', 'error')
+        return redirect(url_for('student_home'))
+
     questions = con.execute('''
         SELECT *
         FROM questions
@@ -459,6 +483,167 @@ def practice(topic_id):
     return render_template(
         'practice.html',
         topic=topic,
+        questions=questions
+    )
+
+
+@app.route('/practice-random', methods=['GET', 'POST'])
+@student_required
+def practice_random():
+    con = db()
+    student_id = session['student_id']
+
+    topics = con.execute('''
+        SELECT t.id, t.name, COUNT(q.id) AS question_count
+        FROM topics t
+        LEFT JOIN questions q ON q.topic_id=t.id
+        GROUP BY t.id
+        ORDER BY t.name
+    ''').fetchall()
+
+    if request.method == 'GET':
+        con.close()
+        return render_template(
+            'practice_random_setup.html',
+            topics=topics
+        )
+
+    mode = request.form.get('mode', 'single')
+
+    if mode == 'single':
+        try:
+            topic_id = int(request.form.get('topic_id', ''))
+        except (TypeError, ValueError):
+            con.close()
+            flash('Vui lòng chọn một chủ đề hợp lệ.', 'error')
+            return redirect(url_for('practice_random'))
+
+        topic = con.execute(
+            'SELECT id, name FROM topics WHERE id=?',
+            (topic_id,)
+        ).fetchone()
+
+        if not topic:
+            con.close()
+            flash('Chủ đề không tồn tại.', 'error')
+            return redirect(url_for('practice_random'))
+
+        questions = con.execute('''
+            SELECT q.*
+            FROM questions q
+            WHERE q.topic_id=?
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM random_practice_history h
+                  WHERE h.student_id=?
+                    AND h.question_id=q.id
+              )
+            ORDER BY RANDOM()
+            LIMIT 10
+        ''', (topic_id, student_id)).fetchall()
+
+        if len(questions) < 10:
+            con.close()
+            flash(
+                f'Chủ đề "{topic["name"]}" chỉ còn {len(questions)} '
+                'câu chưa được luyện ngẫu nhiên. Cần ít nhất 10 câu '
+                'chưa dùng để tạo đề mới mà không lặp lại.',
+                'error'
+            )
+            return redirect(url_for('practice_random'))
+
+        title = 'Luyện tập ngẫu nhiên – ' + topic['name']
+
+    elif mode == 'four':
+        if len(topics) != 4:
+            con.close()
+            flash(
+                'Chế độ chia đều yêu cầu có đúng 4 chủ đề. '
+                f'Hiện tại hệ thống có {len(topics)} chủ đề.',
+                'error'
+            )
+            return redirect(url_for('practice_random'))
+
+        counts = [3, 3, 2, 2]
+        random.shuffle(counts)
+
+        questions = []
+        shortage = []
+
+        for topic, count in zip(topics, counts):
+            rows = con.execute('''
+                SELECT q.*
+                FROM questions q
+                WHERE q.topic_id=?
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM random_practice_history h
+                      WHERE h.student_id=?
+                        AND h.question_id=q.id
+                  )
+                ORDER BY RANDOM()
+                LIMIT ?
+            ''', (topic['id'], student_id, count)).fetchall()
+
+            if len(rows) < count:
+                shortage.append(
+                    f'{topic["name"]}: cần {count}, '
+                    f'còn {len(rows)} câu chưa dùng'
+                )
+
+            questions.extend(rows)
+
+        if shortage:
+            con.close()
+            flash(
+                'Chưa đủ câu hỏi chưa sử dụng để tạo đề 4 chủ đề. '
+                + '; '.join(shortage),
+                'error'
+            )
+            return redirect(url_for('practice_random'))
+
+        random.shuffle(questions)
+        title = 'Luyện tập ngẫu nhiên – 4 chủ đề'
+
+    else:
+        con.close()
+        flash('Chế độ luyện tập không hợp lệ.', 'error')
+        return redirect(url_for('practice_random'))
+
+    try:
+        # Ghi nhận các câu đã dùng để những lượt sau không lấy lại.
+        con.executemany(
+            '''
+            INSERT INTO random_practice_history(student_id, question_id)
+            VALUES (?, ?)
+            ''',
+            [
+                (student_id, q['id'])
+                for q in questions
+            ]
+        )
+        con.commit()
+
+    except Exception:
+        con.rollback()
+        app.logger.exception(
+            'Không thể lưu lịch sử luyện tập ngẫu nhiên'
+        )
+        con.close()
+        flash('Không thể tạo đề lúc này. Vui lòng thử lại.', 'error')
+        return redirect(url_for('practice_random'))
+
+    con.close()
+
+    # Tương thích với practice.html đang sử dụng.
+    topic_for_template = {
+        'id': 0,
+        'name': title
+    }
+
+    return render_template(
+        'practice.html',
+        topic=topic_for_template,
         questions=questions
     )
 
@@ -570,7 +755,6 @@ def dashboard():
         'SELECT COUNT(*) AS total FROM questions'
     ).fetchone()['total']
 
-    # Bộ lọc ngân hàng câu hỏi
     search = request.args.get('search', '').strip()
     topic_id = request.args.get('topic_id', '').strip()
 
@@ -606,7 +790,6 @@ def dashboard():
     sql += ' ORDER BY q.id DESC'
 
     questions = con.execute(sql, tuple(params)).fetchall()
-
     con.close()
 
     return render_template(
@@ -751,12 +934,12 @@ def import_tex_questions():
     con.close()
 
     message = (
-        f"Đã nhập thành công {len(questions)} câu hỏi từ file .tex."
+        f'Đã nhập thành công {len(questions)} câu hỏi từ file .tex.'
     )
 
     if errors:
         message += (
-            f" Có {len(errors)} lỗi cần kiểm tra trong file nguồn."
+            f' Có {len(errors)} lỗi cần kiểm tra trong file nguồn.'
         )
 
     flash(message, 'success' if not errors else 'error')
