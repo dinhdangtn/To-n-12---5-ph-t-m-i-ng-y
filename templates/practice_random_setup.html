@@ -1,0 +1,178 @@
+
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="random-page">
+  <header class="random-header">
+    <div class="eyebrow">TOÁN 12 · LUYỆN TẬP CHỦ ĐỘNG</div>
+    <h1>🎲 Luyện tập ngẫu nhiên</h1>
+    <p>
+      Mỗi lượt gồm 10 câu hỏi được chọn ngẫu nhiên.
+      Hãy luyện tập thường xuyên để củng cố kiến thức.
+    </p>
+  </header>
+
+  <form method="post" action="{{ url_for('practice_random') }}"
+        id="randomPracticeForm">
+
+    <section class="random-mode-grid">
+
+      <label class="random-mode-card">
+        <input type="radio" name="mode" value="single" checked>
+
+        <div class="random-mode-content">
+          <div class="random-mode-icon">📘</div>
+          <div class="random-mode-tag">PHƯƠNG ÁN 01</div>
+          <h2>Một chủ đề</h2>
+          <p>
+            Tập trung ôn luyện một chuyên đề mà bạn muốn cải thiện.
+          </p>
+
+          <div class="random-mode-detail">
+            <strong>10 câu hỏi</strong>
+            <span>Chọn từ một chủ đề</span>
+          </div>
+
+          <div class="random-radio-indicator">
+            <span></span> Chọn chế độ này
+          </div>
+        </div>
+      </label>
+
+      <label class="random-mode-card">
+        <input type="radio" name="mode" value="four">
+
+        <div class="random-mode-content">
+          <div class="random-mode-icon">📚</div>
+          <div class="random-mode-tag">PHƯƠNG ÁN 02</div>
+          <h2>Kết hợp 4 chủ đề</h2>
+          <p>
+            Ôn tập tổng hợp nhiều mảng kiến thức trong cùng một lượt.
+          </p>
+
+          <div class="random-mode-detail">
+            <strong>10 câu hỏi</strong>
+            <span>Phân bổ 3 – 3 – 2 – 2</span>
+          </div>
+
+          <div class="random-radio-indicator">
+            <span></span> Chọn chế độ này
+          </div>
+        </div>
+      </label>
+
+    </section>
+
+    <section class="section-card random-topic-section" id="topicSection">
+      <h2>📖 Chọn chủ đề muốn luyện tập</h2>
+      <p>
+        Hệ thống chỉ lấy câu hỏi chưa được sử dụng trong các đề
+        ngẫu nhiên trước đó của tài khoản bạn.
+      </p>
+
+      <div class="random-topic-list">
+        {% for t in topics %}
+        <label class="random-topic-option">
+          <input
+            type="radio"
+            name="topic_id"
+            value="{{ t.id }}"
+            {% if loop.first %}checked{% endif %}
+          >
+
+          <span class="random-topic-info">
+            <strong>{{ t.name }}</strong>
+            <small>{{ t.question_count }} câu trong ngân hàng</small>
+          </span>
+
+          <span class="random-topic-check">✓</span>
+        </label>
+        {% else %}
+        <div class="empty">
+          Hiện chưa có chủ đề nào trong ngân hàng câu hỏi.
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="random-note">
+      <strong>💡 Lưu ý</strong>
+      <p>
+        Mỗi câu đã được sử dụng trong đề ngẫu nhiên sẽ không được
+        chọn lại ở những lượt tạo đề ngẫu nhiên tiếp theo.
+        Nếu số câu chưa sử dụng không đủ, hệ thống sẽ thông báo.
+      </p>
+    </section>
+
+    <div class="random-actions">
+      <a class="button random-back-button"
+         href="{{ url_for('student_home') }}">
+        ← Quay lại trang học tập
+      </a>
+
+      <button type="submit" class="random-start-button">
+        🎯 Tạo đề 10 câu
+      </button>
+    </div>
+
+  </form>
+</div>
+
+<script>
+(function () {
+  const form = document.getElementById('randomPracticeForm');
+  const topicSection = document.getElementById('topicSection');
+  const modeInputs = form.querySelectorAll('input[name="mode"]');
+
+  function updateMode() {
+    const selected = form.querySelector(
+      'input[name="mode"]:checked'
+    );
+
+    const isSingle = selected && selected.value === 'single';
+
+    topicSection.hidden = !isSingle;
+
+    const topicInputs = topicSection.querySelectorAll(
+      'input[name="topic_id"]'
+    );
+
+    topicInputs.forEach(function (input) {
+      input.disabled = !isSingle;
+      input.required = isSingle;
+    });
+
+    form.querySelectorAll('.random-mode-card').forEach(function (card) {
+      const radio = card.querySelector('input[name="mode"]');
+      card.classList.toggle('selected', radio.checked);
+    });
+  }
+
+  modeInputs.forEach(function (input) {
+    input.addEventListener('change', updateMode);
+  });
+
+  form.addEventListener('submit', function (event) {
+    const selected = form.querySelector(
+      'input[name="mode"]:checked'
+    );
+
+    if (!selected) {
+      event.preventDefault();
+      alert('Vui lòng chọn chế độ luyện tập.');
+      return;
+    }
+
+    if (
+      selected.value === 'single' &&
+      !form.querySelector('input[name="topic_id"]:checked')
+    ) {
+      event.preventDefault();
+      alert('Vui lòng chọn một chủ đề.');
+    }
+  });
+
+  updateMode();
+})();
+</script>
+{% endblock %}
