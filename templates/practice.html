@@ -21,27 +21,67 @@
       {% for letter, text in [('A', q.option_a), ('B', q.option_b), ('C', q.option_c), ('D', q.option_d)] %}
       <label>
         <input type="radio" name="q_{{ q.id }}" value="{{ letter }}">
-        <span><b>{{ letter }}</b>{{ text|safe }}</span>
+        <span>
+          <b>{{ letter }}</b>
+          <span class="option-content">{{ text|safe }}</span>
+        </span>
       </label>
       {% endfor %}
     </div>
-  </article>
 
-  <input type="hidden" name="qid" value="{{ q.id }}">
+    <input type="hidden" name="qid" value="{{ q.id }}">
+  </article>
   {% endfor %}
 
-  <button class="submit" type="submit">Nộp bài & xem kết quả</button>
+  <button class="submit" type="submit">Nộp bài &amp; xem kết quả</button>
 </form>
 
 <script>
-document.addEventListener("DOMContentLoaded", function () {
+document.addEventListener("DOMContentLoaded", async function () {
+  // Yêu cầu MathJax hiển thị các công thức LaTeX.
   if (window.MathJax && window.MathJax.typesetPromise) {
-    window.MathJax.typesetPromise();
+    try {
+      await window.MathJax.typesetPromise();
+    } catch (error) {
+      console.error("Lỗi hiển thị MathJax:", error);
+    }
   }
 
-  // Yêu cầu TikZJax xử lý lại nếu thư viện đã tải xong.
+  // Chuẩn hóa môi trường center chỉ khi nó bọc hình TikZ.
+  // Không thay đổi các môi trường center không liên quan đến TikZ.
+  document.querySelectorAll(".tikz-content, .option-content").forEach(function (element) {
+    const walker = document.createTreeWalker(
+      element,
+      NodeFilter.SHOW_TEXT,
+      null
+    );
+
+    const textNodes = [];
+    while (walker.nextNode()) {
+      textNodes.push(walker.currentNode);
+    }
+
+    textNodes.forEach(function (node) {
+      const text = node.nodeValue || "";
+
+      if (
+        text.includes("\\begin{tikzpicture}") &&
+        text.includes("\\end{tikzpicture}")
+      ) {
+        node.nodeValue = text
+          .replace(/\\begin\{center\}/g, "")
+          .replace(/\\end\{center\}/g, "");
+      }
+    });
+  });
+
+  // Nếu TikZJax đã tải, yêu cầu xử lý các hình trên trang.
   if (window.tikzjax && typeof window.tikzjax.process === "function") {
-    window.tikzjax.process();
+    try {
+      window.tikzjax.process();
+    } catch (error) {
+      console.error("Lỗi xử lý TikZJax:", error);
+    }
   }
 });
 </script>
