@@ -2,6 +2,20 @@
 {% extends 'base.html' %}
 
 {% block content %}
+
+<!-- THƯƠNG HIỆU HỌC TOÁN -->
+<section class="student-brand">
+  <div class="student-brand-icon">∑</div>
+  <div class="student-brand-text">
+    <div class="student-brand-title">HỌC TOÁN CÙNG THẦY ĐĂNG</div>
+    <div class="student-brand-slogan">
+      5 phút mỗi ngày – Rinh ngay 10 điểm
+    </div>
+  </div>
+  <div class="student-brand-decoration">📚 ✨</div>
+</section>
+
+<!-- HEADER HỌC SINH -->
 <div class="topline">
   <div>
     <div class="eyebrow">KHU VỰC HỌC SINH</div>
@@ -43,9 +57,7 @@
         method="GET"
         class="random-practice-form"
       >
-        <label for="random-topic">
-          Chọn hình thức luyện tập
-        </label>
+        <label for="random-topic">Chọn hình thức luyện tập</label>
 
         <select id="random-topic" name="topic_id">
           <option value="">
@@ -116,4 +128,109 @@
     Ôn lại câu sai →
   </a>
 </div>
+
+<style>
+.student-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 0 28px;
+  padding: 24px 30px;
+  border: 1px solid rgba(30, 100, 160, 0.14);
+  border-radius: 22px;
+  background: linear-gradient(
+    135deg,
+    #eef7ff 0%,
+    #f8fbff 48%,
+    #effdf5 100%
+  );
+  box-shadow: 0 10px 30px rgba(30, 70, 100, 0.07);
+}
+
+.student-brand-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 58px;
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #1769aa;
+  font-size: 32px;
+  font-weight: 800;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.07);
+}
+
+.student-brand-text {
+  min-width: 0;
+  text-align: center;
+}
+
+.student-brand-title {
+  color: #174a78;
+  font-size: clamp(22px, 3vw, 35px);
+  font-weight: 850;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+}
+
+.student-brand-slogan {
+  margin-top: 8px;
+  color: #25845b;
+  font-size: clamp(14px, 1.8vw, 19px);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.student-brand-decoration {
+  font-size: 27px;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .student-brand {
+    gap: 11px;
+    padding: 18px 12px;
+    margin-bottom: 20px;
+    border-radius: 16px;
+  }
+
+  .student-brand-icon {
+    flex-basis: 42px;
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    font-size: 24px;
+  }
+
+  .student-brand-title {
+    font-size: 18px;
+  }
+
+  .student-brand-slogan {
+    margin-top: 5px;
+    font-size: 13px;
+  }
+
+  .student-brand-decoration {
+    font-size: 19px;
+  }
+}
+
+@media (max-width: 380px) {
+  .student-brand-decoration {
+    display: none;
+  }
+
+  .student-brand-title {
+    font-size: 17px;
+  }
+}
+</style>
+
 {% endblock %}
