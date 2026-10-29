@@ -2,12 +2,11 @@
 {% extends 'base.html' %}
 
 {% block content %}
-
 <div class="topline">
   <div>
-    <div class="eyebrow">HỌC SINH</div>
+    <div class="eyebrow">KHU VỰC HỌC SINH</div>
     <h1>Xin chào, {{ session.student_name }} 👋</h1>
-    <p>{{ session.class_name }} · Chọn một chuyên đề để bắt đầu.</p>
+    <p>{{ session.class_name }} · Chọn cách luyện tập phù hợp với em.</p>
   </div>
 
   <div class="stats">
@@ -30,30 +29,60 @@
 <div class="section-card random-entry">
   <div class="random-entry-content">
     <div class="random-entry-icon">🎲</div>
-    <div>
+
+    <div class="random-entry-main">
+      <div class="eyebrow">THỬ THÁCH KIẾN THỨC</div>
       <h2>Luyện tập ngẫu nhiên</h2>
+
       <p>
-        Tạo đề 10 câu hỏi mới, chọn một chủ đề hoặc kết hợp
-        4 chủ đề theo tỉ lệ 3 – 3 – 2 – 2.
+        Tạo đề gồm tối đa 10 câu hỏi, ưu tiên những câu em chưa từng làm.
       </p>
-      <p>
-        Hệ thống ưu tiên những câu hỏi chưa được sử dụng
-        trong các lượt luyện tập ngẫu nhiên trước đó.
+
+      <form
+        action="{{ url_for('practice_random') }}"
+        method="GET"
+        class="random-practice-form"
+      >
+        <label for="random-topic">
+          Chọn hình thức luyện tập
+        </label>
+
+        <select id="random-topic" name="topic_id">
+          <option value="">
+            Kết hợp 4 chuyên đề (tỉ lệ 3 – 3 – 2 – 2)
+          </option>
+
+          {% for t in topics %}
+          <option value="{{ t.id }}">
+            Chỉ luyện chuyên đề: {{ t.name }}
+          </option>
+          {% endfor %}
+        </select>
+
+        <button type="submit" class="button random-entry-button">
+          Bắt đầu luyện tập →
+        </button>
+      </form>
+
+      <p class="random-note">
+        💡 Mẹo: Hãy thường xuyên luyện đề kết hợp để củng cố kiến thức
+        tổng hợp.
       </p>
-      <a class="button random-entry-button"
-         href="{{ url_for('practice_random') }}">
-        Bắt đầu luyện tập →
-      </a>
     </div>
   </div>
 </div>
 
 <!-- DANH SÁCH CHUYÊN ĐỀ -->
-<h2>Chuyên đề</h2>
+<div class="section-heading">
+  <div>
+    <div class="eyebrow">ÔN TẬP THEO NỘI DUNG</div>
+    <h2>Chuyên đề Toán 12</h2>
+  </div>
+</div>
 
 <div class="grid">
   {% for t in topics %}
-  <a class="topic" href="/practice/{{ t.id }}">
+  <a class="topic" href="{{ url_for('practice', topic_id=t.id) }}">
     <div class="icon">
       {% if 'Hàm' in t.name %}
         📈
@@ -62,7 +91,7 @@
       {% elif 'Oxyz' in t.name %}
         📐
       {% else %}
-        🎲
+        🎯
       {% endif %}
     </div>
 
@@ -70,14 +99,21 @@
     <p>{{ t.n }} câu trong ngân hàng</p>
     <span>Luyện ngay →</span>
   </a>
+  {% else %}
+  <div class="section-card">
+    <p>Hiện chưa có chuyên đề nào. Em hãy quay lại sau nhé.</p>
+  </div>
   {% endfor %}
 </div>
 
-<!-- CÂU HỎI LÀM SAI -->
-<div class="section-card">
+<!-- CÂU HỎI SAI -->
+<div class="section-card wrong-entry">
   <h2>❌ Câu sai của em</h2>
-  <p>Ôn lại những câu em từng làm chưa đúng.</p>
-  <a class="button" href="/wrong">Xem câu sai →</a>
+  <p>
+    Xem lại những câu đã làm chưa đúng để hiểu lỗi và củng cố kiến thức.
+  </p>
+  <a class="button" href="{{ url_for('wrong') }}">
+    Ôn lại câu sai →
+  </a>
 </div>
-
 {% endblock %}
