@@ -1,1 +1,48 @@
-{% extends 'base.html' %}{% block content %}<div class="practice-head"><div><div class="eyebrow">LUYỆN TẬP</div><h1>{{topic.name}}</h1></div><span class="pill">{{questions|length}} câu</span></div><form method="post" action="/submit">{% for q in questions %}<article class="question"><div class="qnum">CÂU {{loop.index}}</div><div class="qtext">{{q.question|safe}}</div><div class="options">{% for letter,text in [('A',q.option_a),('B',q.option_b),('C',q.option_c),('D',q.option_d)] %}<label><input type="radio" name="q_{{q.id}}" value="{{letter}}"><span><b>{{letter}}</b>{{text|safe}}</span></label>{% endfor %}</div></article><input type="hidden" name="qid" value="{{q.id}}">{% endfor %}<button class="submit">Nộp bài & xem kết quả</button></form>{% endblock %}
+
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="practice-head">
+  <div>
+    <div class="eyebrow">LUYỆN TẬP</div>
+    <h1>{{ topic.name }}</h1>
+  </div>
+  <span class="pill">{{ questions|length }} câu</span>
+</div>
+
+<form method="post" action="/submit">
+  {% for q in questions %}
+  <article class="question">
+    <div class="qnum">CÂU {{ loop.index }}</div>
+
+    <div class="qtext tikz-content">{{ q.question|safe }}</div>
+
+    <div class="options">
+      {% for letter, text in [('A', q.option_a), ('B', q.option_b), ('C', q.option_c), ('D', q.option_d)] %}
+      <label>
+        <input type="radio" name="q_{{ q.id }}" value="{{ letter }}">
+        <span><b>{{ letter }}</b>{{ text|safe }}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </article>
+
+  <input type="hidden" name="qid" value="{{ q.id }}">
+  {% endfor %}
+
+  <button class="submit" type="submit">Nộp bài & xem kết quả</button>
+</form>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  if (window.MathJax && window.MathJax.typesetPromise) {
+    window.MathJax.typesetPromise();
+  }
+
+  // Yêu cầu TikZJax xử lý lại nếu thư viện đã tải xong.
+  if (window.tikzjax && typeof window.tikzjax.process === "function") {
+    window.tikzjax.process();
+  }
+});
+</script>
+{% endblock %}
