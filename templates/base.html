@@ -17,19 +17,43 @@
         processEscapes: true
       },
       options: {
-        skipHtmlTags: ["script", "noscript", "style", "textarea", "pre", "code"]
+        skipHtmlTags: [
+          "script", "noscript", "style",
+          "textarea", "pre", "code"
+        ]
       }
     };
   </script>
-  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+  <script defer
+    src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js">
+  </script>
 
   <!-- TikZJax: hiển thị hình vẽ TikZ -->
-  <link rel="stylesheet"
-        href="https://tikzjax.com/v1/fonts.css">
-  <script src="https://tikzjax.com/v1/tikzjax.js"></script>
+  <link
+    rel="stylesheet"
+    href="https://tikzjax.com/v1/fonts.css"
+  >
+
+  <script
+    defer
+    src="https://tikzjax.com/v1/tikzjax.js">
+  </script>
 
   <style>
     svg.tikz {
+      max-width: 100%;
+      height: auto;
+    }
+
+    .tikz-container {
+      max-width: 100%;
+      margin: 12px auto;
+      text-align: center;
+      overflow-x: auto;
+    }
+
+    .tikz-container svg {
       max-width: 100%;
       height: auto;
     }
@@ -51,9 +75,9 @@
   </nav>
 
   <main>
-    {% with messages=get_flashed_messages(with_categories=true) %}
-      {% for cat,msg in messages %}
-        <div class="flash {{cat}}">{{msg}}</div>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="flash {{ cat }}">{{ msg }}</div>
       {% endfor %}
     {% endwith %}
 
