@@ -1,124 +1,75 @@
+
 {% extends 'base.html' %}
 
 {% block content %}
 <div class="dashboard-page">
 
-  <!-- =========================
-       THƯƠNG HIỆU / KHẨU HIỆU
-       ========================= -->
+  <!-- THƯƠNG HIỆU -->
   <section class="teacher-brand">
     <div class="teacher-brand-main">
       <div class="teacher-brand-icon">∑</div>
-
       <div>
-        <div class="teacher-brand-title">
-          HỌC TOÁN CÙNG THẦY ĐĂNG
-        </div>
-
-        <div class="teacher-brand-slogan">
-          Học hết sức – Chơi hết mình!
-        </div>
+        <div class="teacher-brand-title">HỌC TOÁN CÙNG THẦY ĐĂNG</div>
+        <div class="teacher-brand-slogan">5 phút mỗi ngày - Rinh ngay 10 điểm </div>
       </div>
     </div>
   </section>
 
-
-  <!-- =========================
-       HEADER
-       ========================= -->
+  <!-- HEADER -->
   <header class="topline dashboard-header">
     <div>
       <div class="eyebrow">KHÔNG GIAN GIÁO VIÊN</div>
-
       <h1>Trung tâm quản trị</h1>
-
-      <p>
-        Quản lý học sinh, ngân hàng câu hỏi và hoạt động ôn tập Toán 12.
-      </p>
+      <p>Quản lý học sinh, ngân hàng câu hỏi và hoạt động ôn tập Toán 12.</p>
     </div>
-
-    <a class="button" href="/teacher/logout">
-      Đăng xuất ↗
-    </a>
+    <a class="button" href="{{ url_for('teacher_logout') }}">Đăng xuất ↗</a>
   </header>
 
-
-  <!-- =========================
-       THỐNG KÊ
-       ========================= -->
+  <!-- THỐNG KÊ -->
   <section class="stats dashboard-stats">
-
     <div>
       <span>🎓</span>
       <small>Học sinh</small>
       <b>{{ students|length }}</b>
     </div>
-
     <div>
       <span>📝</span>
       <small>Câu hỏi</small>
       <b>{{ total_questions }}</b>
     </div>
-
     <div>
       <span>📚</span>
       <small>Chuyên đề</small>
       <b>{{ topics|length }}</b>
     </div>
-
   </section>
 
+  <!-- THÔNG BÁO -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <section class="dashboard-flashes">
+        {% for category, message in messages %}
+          <div class="dashboard-flash {{ category }}">{{ message }}</div>
+        {% endfor %}
+      </section>
+    {% endif %}
+  {% endwith %}
 
-  <!-- =========================
-       QUẢN LÝ HỌC SINH
-       ========================= -->
+  <!-- QUẢN LÝ HỌC SINH -->
   <section class="section-card">
-
-    <div class="eyebrow">
-      QUẢN LÝ LỚP HỌC
-    </div>
-
+    <div class="eyebrow">QUẢN LÝ LỚP HỌC</div>
     <h2>👨‍🎓 Danh sách học sinh</h2>
+    <p>Thêm học sinh và quản lý quyền truy cập tài khoản.</p>
 
-    <p>
-      Thêm học sinh và quản lý quyền truy cập tài khoản.
-    </p>
-
-
-    <form
-      class="inline-form"
-      method="post"
-      action="/teacher/students/add"
-    >
-
-      <input
-        name="name"
-        placeholder="Họ và tên học sinh"
-        required
-      >
-
-      <input
-        name="class_name"
-        placeholder="Lớp, ví dụ 12C3"
-        required
-      >
-
-      <input
-        name="code"
-        placeholder="Mã đăng nhập (có thể bỏ trống)"
-      >
-
-      <button type="submit">
-        + Thêm học sinh
-      </button>
-
+    <form class="inline-form" method="post" action="{{ url_for('add_student') }}">
+      <input name="name" placeholder="Họ và tên học sinh" required>
+      <input name="class_name" placeholder="Lớp, ví dụ 12C3" required>
+      <input name="code" placeholder="Mã đăng nhập (có thể bỏ trống)">
+      <button type="submit">＋ Thêm học sinh</button>
     </form>
 
-
     <div class="table-wrap">
-
       <table>
-
         <thead>
           <tr>
             <th>Họ tên</th>
@@ -129,379 +80,163 @@
             <th>Trạng thái</th>
           </tr>
         </thead>
-
-
         <tbody>
-
           {% for s in students %}
-
           <tr>
-
+            <td><strong>{{ s.name }}</strong></td>
+            <td>{{ s.class_name }}</td>
+            <td><code>{{ s.code }}</code></td>
+            <td>{{ s.attempts }}</td>
+            <td>{{ s.accuracy }}%</td>
             <td>
-              <strong>{{ s.name }}</strong>
-            </td>
-
-            <td>
-              {{ s.class_name }}
-            </td>
-
-            <td>
-              <code>{{ s.code }}</code>
-            </td>
-
-            <td>
-              {{ s.attempts }}
-            </td>
-
-            <td>
-              {{ s.accuracy }}%
-            </td>
-
-            <td>
-
               <a
-                href="/teacher/students/{{ s.id }}/toggle"
+                href="{{ url_for('toggle_student', sid=s.id) }}"
                 onclick="return confirm('Bạn có chắc muốn thay đổi trạng thái tài khoản này?')"
               >
                 {{ 'Khóa tài khoản' if s.active else 'Mở tài khoản' }}
               </a>
-
             </td>
-
           </tr>
-
           {% else %}
-
           <tr>
-
-            <td colspan="6">
-              Chưa có học sinh trong danh sách.
-            </td>
-
+            <td colspan="6">Chưa có học sinh trong danh sách.</td>
           </tr>
-
           {% endfor %}
-
         </tbody>
-
       </table>
-
     </div>
-
   </section>
 
-
-
-  <!-- =========================
-       KHU VỰC BIÊN SOẠN
-       ========================= -->
+  <!-- KHU VỰC BIÊN SOẠN -->
   <div class="admin-grid">
 
-
-    <!-- =========================
-         NHẬP LATEX
-         ========================= -->
+    <!-- NHẬP NHIỀU FILE LATEX -->
     <section class="section-card">
-
-      <div class="eyebrow">
-        NHẬP LIỆU HÀNG LOẠT
-      </div>
-
+      <div class="eyebrow">NHẬP LIỆU HÀNG LOẠT</div>
       <h2>📄 Nhập câu hỏi từ LaTeX</h2>
-
       <p>
-        Tải lên tệp LaTeX chứa câu hỏi trắc nghiệm.
-        Hỗ trợ cấu trúc
-        <code>\begin{ex}...\end{ex}</code>,
-        lệnh <code>\choice</code>
-        và đáp án đúng được đánh dấu bằng
-        <code>\True</code>.
+        Chọn một hoặc nhiều tệp <code>.tex</code>. Tất cả câu hỏi được nhập
+        vào cùng chuyên đề và cùng mức độ đã chọn.
       </p>
 
-
       <form
+        id="tex-import-form"
         method="post"
-        action="/teacher/questions/import-tex"
+        action="{{ url_for('import_tex_questions') }}"
         enctype="multipart/form-data"
         class="qform"
       >
-
-        <label for="tex-topic">
-          Chuyên đề
-        </label>
-
-        <select
-          id="tex-topic"
-          name="topic_id"
-          required
-        >
-
+        <label for="tex-topic">Chuyên đề</label>
+        <select id="tex-topic" name="topic_id" required>
           {% for t in topics %}
-
-          <option value="{{ t.id }}">
-            {{ t.name }}
-          </option>
-
+          <option value="{{ t.id }}">{{ t.name }}</option>
           {% endfor %}
-
         </select>
 
-
-        <label for="tex-difficulty">
-          Mức độ mặc định
-        </label>
-
-        <select
-          id="tex-difficulty"
-          name="difficulty"
-        >
-
-          <option>
-            Nhận biết
-          </option>
-
-          <option selected>
-            Thông hiểu
-          </option>
-
-          <option>
-            Vận dụng
-          </option>
-
-          <option>
-            Vận dụng cao
-          </option>
-
+        <label for="tex-difficulty">Mức độ mặc định</label>
+        <select id="tex-difficulty" name="difficulty" required>
+          <option>Nhận biết</option>
+          <option selected>Thông hiểu</option>
+          <option>Vận dụng</option>
+          <option>Vận dụng cao</option>
         </select>
 
-
-        <label for="tex-file">
-          Tệp LaTeX (.tex)
-        </label>
-
+        <label for="tex-file">Chọn tệp LaTeX (.tex)</label>
         <input
           id="tex-file"
           type="file"
           name="tex_file"
           accept=".tex,text/plain"
+          multiple
           required
         >
 
+        <div id="tex-file-list" class="selected-files" aria-live="polite">
+          Chưa chọn tệp nào.
+        </div>
 
-        <button type="submit">
-          Tải tệp LaTeX lên
-        </button>
-
+        <button type="submit">⬆ Nhập các tệp LaTeX</button>
       </form>
 
-
       <p class="muted">
-        Lưu ý: hình vẽ TikZ, hình ảnh ngoài và macro tự định nghĩa
+        Hỗ trợ cấu trúc <code>\begin{ex}...\end{ex}</code>,
+        lệnh <code>\choice</code> và đáp án đúng đánh dấu bằng
+        <code>\True</code>. Hình TikZ, hình ảnh ngoài và macro tự định nghĩa
         có thể cần xử lý riêng.
       </p>
-
     </section>
 
-
-
-    <!-- =========================
-         NHẬP CÂU HỎI THỦ CÔNG
-         ========================= -->
+    <!-- THÊM CÂU HỎI THỦ CÔNG -->
     <section class="section-card">
-
-      <div class="eyebrow">
-        BIÊN SOẠN CÂU HỎI
-      </div>
-
+      <div class="eyebrow">BIÊN SOẠN CÂU HỎI</div>
       <h2>✍️ Thêm câu hỏi thủ công</h2>
+      <p>Nhập nội dung, phương án và đáp án để bổ sung ngân hàng câu hỏi.</p>
 
-      <p>
-        Nhập riêng từng trường để thuận tiện kiểm tra nội dung và đáp án.
-      </p>
-
-
-      <form
-        method="post"
-        action="/teacher/questions/add"
-        class="qform"
-      >
-
-        <label for="manual-topic">
-          Chuyên đề
-        </label>
-
-        <select
-          id="manual-topic"
-          name="topic_id"
-          required
-        >
-
+      <form method="post" action="{{ url_for('add_question') }}" class="qform">
+        <label for="manual-topic">Chuyên đề</label>
+        <select id="manual-topic" name="topic_id" required>
           {% for t in topics %}
-
-          <option value="{{ t.id }}">
-            {{ t.name }}
-          </option>
-
+          <option value="{{ t.id }}">{{ t.name }}</option>
           {% endfor %}
-
         </select>
 
-
-        <label for="manual-question">
-          Nội dung câu hỏi
-        </label>
-
+        <label for="manual-question">Nội dung câu hỏi</label>
         <textarea
           id="manual-question"
           name="question"
           rows="4"
-          placeholder="Nhập câu hỏi. Có thể dùng LaTeX, ví dụ $x^2-2x+1=0$."
+          placeholder="Có thể dùng LaTeX, ví dụ $x^2-2x+1=0$."
           required
         ></textarea>
 
+        <label for="manual-a">Phương án A</label>
+        <input id="manual-a" name="option_a" placeholder="Nội dung phương án A" required>
 
-        <label for="manual-a">
-          Phương án A
-        </label>
+        <label for="manual-b">Phương án B</label>
+        <input id="manual-b" name="option_b" placeholder="Nội dung phương án B" required>
 
-        <input
-          id="manual-a"
-          name="option_a"
-          placeholder="Nội dung phương án A"
-          required
-        >
+        <label for="manual-c">Phương án C</label>
+        <input id="manual-c" name="option_c" placeholder="Nội dung phương án C" required>
 
+        <label for="manual-d">Phương án D</label>
+        <input id="manual-d" name="option_d" placeholder="Nội dung phương án D" required>
 
-        <label for="manual-b">
-          Phương án B
-        </label>
-
-        <input
-          id="manual-b"
-          name="option_b"
-          placeholder="Nội dung phương án B"
-          required
-        >
-
-
-        <label for="manual-c">
-          Phương án C
-        </label>
-
-        <input
-          id="manual-c"
-          name="option_c"
-          placeholder="Nội dung phương án C"
-          required
-        >
-
-
-        <label for="manual-d">
-          Phương án D
-        </label>
-
-        <input
-          id="manual-d"
-          name="option_d"
-          placeholder="Nội dung phương án D"
-          required
-        >
-
-
-        <label for="manual-answer">
-          Đáp án đúng
-        </label>
-
-        <select
-          id="manual-answer"
-          name="answer"
-          required
-        >
-
+        <label for="manual-answer">Đáp án đúng</label>
+        <select id="manual-answer" name="answer" required>
           <option value="A">A</option>
           <option value="B">B</option>
           <option value="C">C</option>
           <option value="D">D</option>
-
         </select>
 
-
-        <label for="manual-difficulty">
-          Mức độ
-        </label>
-
-        <select
-          id="manual-difficulty"
-          name="difficulty"
-        >
-
-          <option>
-            Nhận biết
-          </option>
-
-          <option selected>
-            Thông hiểu
-          </option>
-
-          <option>
-            Vận dụng
-          </option>
-
-          <option>
-            Vận dụng cao
-          </option>
-
+        <label for="manual-difficulty">Mức độ</label>
+        <select id="manual-difficulty" name="difficulty">
+          <option>Nhận biết</option>
+          <option selected>Thông hiểu</option>
+          <option>Vận dụng</option>
+          <option>Vận dụng cao</option>
         </select>
 
-
-        <label for="manual-explanation">
-          Lời giải / hướng dẫn
-        </label>
-
+        <label for="manual-explanation">Lời giải / hướng dẫn</label>
         <textarea
           id="manual-explanation"
           name="explanation"
           rows="4"
-          placeholder="Nhập lời giải hoặc hướng dẫn (không bắt buộc)"
+          placeholder="Lời giải hoặc hướng dẫn (không bắt buộc)"
         ></textarea>
 
-
-        <button type="submit">
-          ＋ Lưu câu hỏi
-        </button>
-
+        <button type="submit">＋ Lưu câu hỏi</button>
       </form>
-
     </section>
-
   </div>
 
-
-
-  <!-- =========================
-       NGÂN HÀNG CÂU HỎI
-       ========================= -->
+  <!-- NGÂN HÀNG CÂU HỎI -->
   <section class="section-card question-bank">
+    <div class="eyebrow">NGÂN HÀNG ĐỀ</div>
+    <h2>📚 Câu hỏi đã nhập</h2>
+    <p>Xem nội dung, phương án, đáp án đúng và lời giải của từng câu.</p>
 
-    <div class="eyebrow">
-      NGÂN HÀNG ĐỀ
-    </div>
-
-    <h2>
-      📚 Câu hỏi đã nhập
-    </h2>
-
-    <p>
-      Xem lại nội dung, phương án, đáp án đúng và lời giải của câu hỏi.
-    </p>
-
-
-    <form
-      method="get"
-      action="/teacher"
-      class="inline-form"
-    >
-
+    <form method="get" action="{{ url_for('dashboard') }}" class="inline-form">
       <input
         type="search"
         name="search"
@@ -509,199 +244,80 @@
         value="{{ request.args.get('search', '') }}"
       >
 
-
       <select name="topic_id">
-
-        <option value="">
-          Tất cả chuyên đề
-        </option>
-
+        <option value="">Tất cả chuyên đề</option>
         {% for t in topics %}
-
         <option
           value="{{ t.id }}"
-          {% if request.args.get('topic_id', '') == t.id|string %}
-          selected
-          {% endif %}
+          {% if request.args.get('topic_id', '') == t.id|string %}selected{% endif %}
         >
           {{ t.name }}
         </option>
-
         {% endfor %}
-
       </select>
 
-
-      <button type="submit">
-        🔎 Tìm kiếm
-      </button>
-
-
-      <a
-        class="button"
-        href="/teacher"
-      >
-        Xóa bộ lọc
-      </a>
-
+      <button type="submit">🔎 Tìm kiếm</button>
+      <a class="button" href="{{ url_for('dashboard') }}">Xóa bộ lọc</a>
     </form>
 
-
-
-    {% if questions is defined %}
-
-      {% for q in questions %}
-
-      <article class="question-bank-item">
-
-        <div class="question-bank-meta">
-
-          <span>
-            {{ q.topic_name or 'Chưa phân loại' }}
-          </span>
-
-          <span>
-            {{ q.difficulty or 'Chưa phân mức độ' }}
-          </span>
-
-          <span>
-            Mã câu: {{ q.id }}
-          </span>
-
-        </div>
-
-
-        <h3>
-          Nội dung câu hỏi
-        </h3>
-
-
-        <div class="question-bank-text">
-          {{ q.question }}
-        </div>
-
-
-        <div class="question-bank-options">
-
-          <p class="{{ 'correct-option' if q.answer == 'A' else '' }}">
-
-            <strong>A.</strong>
-            {{ q.option_a }}
-
-            {% if q.answer == 'A' %}
-              <b> ✓ Đáp án đúng</b>
-            {% endif %}
-
-          </p>
-
-
-          <p class="{{ 'correct-option' if q.answer == 'B' else '' }}">
-
-            <strong>B.</strong>
-            {{ q.option_b }}
-
-            {% if q.answer == 'B' %}
-              <b> ✓ Đáp án đúng</b>
-            {% endif %}
-
-          </p>
-
-
-          <p class="{{ 'correct-option' if q.answer == 'C' else '' }}">
-
-            <strong>C.</strong>
-            {{ q.option_c }}
-
-            {% if q.answer == 'C' %}
-              <b> ✓ Đáp án đúng</b>
-            {% endif %}
-
-          </p>
-
-
-          <p class="{{ 'correct-option' if q.answer == 'D' else '' }}">
-
-            <strong>D.</strong>
-            {{ q.option_d }}
-
-            {% if q.answer == 'D' %}
-              <b> ✓ Đáp án đúng</b>
-            {% endif %}
-
-          </p>
-
-        </div>
-
-
-        {% if q.explanation %}
-
-        <details>
-
-          <summary>
-            📖 Xem lời giải
-          </summary>
-
-          <div class="question-bank-explanation">
-            {{ q.explanation }}
-          </div>
-
-        </details>
-
-        {% endif %}
-
-      </article>
-
-
-      {% else %}
-
-      <div class="empty">
-        Không tìm thấy câu hỏi phù hợp.
-        Hãy thử từ khóa hoặc chuyên đề khác.
+    {% for q in questions %}
+    <article class="question-bank-item">
+      <div class="question-bank-meta">
+        <span>{{ q.topic_name or 'Chưa phân loại' }}</span>
+        <span>{{ q.difficulty or 'Chưa phân mức độ' }}</span>
+        <span>Mã câu: {{ q.id }}</span>
       </div>
 
-      {% endfor %}
+      <h3>Nội dung câu hỏi</h3>
+      <div class="question-bank-text">{{ q.question }}</div>
 
+      <div class="question-bank-options">
+        <p class="{{ 'correct-option' if q.answer == 'A' else '' }}">
+          <strong>A.</strong> {{ q.option_a }}
+          {% if q.answer == 'A' %}<b> ✓ Đáp án đúng</b>{% endif %}
+        </p>
 
+        <p class="{{ 'correct-option' if q.answer == 'B' else '' }}">
+          <strong>B.</strong> {{ q.option_b }}
+          {% if q.answer == 'B' %}<b> ✓ Đáp án đúng</b>{% endif %}
+        </p>
+
+        <p class="{{ 'correct-option' if q.answer == 'C' else '' }}">
+          <strong>C.</strong> {{ q.option_c }}
+          {% if q.answer == 'C' %}<b> ✓ Đáp án đúng</b>{% endif %}
+        </p>
+
+        <p class="{{ 'correct-option' if q.answer == 'D' else '' }}">
+          <strong>D.</strong> {{ q.option_d }}
+          {% if q.answer == 'D' %}<b> ✓ Đáp án đúng</b>{% endif %}
+        </p>
+      </div>
+
+      {% if q.explanation %}
+      <details>
+        <summary>📖 Xem lời giải</summary>
+        <div class="question-bank-explanation">{{ q.explanation }}</div>
+      </details>
+      {% endif %}
+    </article>
     {% else %}
-
-      <div class="empty">
-
-        Danh sách câu hỏi chưa được kết nối với dữ liệu trong ứng dụng.
-
-        Cần cập nhật route
-        <code>/teacher</code>
-        trong <code>app.py</code>
-        để truyền biến
-        <code>questions</code>
-        vào trang này.
-
-      </div>
-
-    {% endif %}
-
+    <div class="empty">
+      Không tìm thấy câu hỏi phù hợp. Hãy thử từ khóa hoặc chuyên đề khác.
+    </div>
+    {% endfor %}
   </section>
-
 </div>
 
-
-<!-- =========================
-     STYLE RIÊNG CHO THƯƠNG HIỆU
-     ========================= -->
 <style>
-
 .teacher-brand {
   width: 100%;
   margin-bottom: 28px;
   padding: 24px 30px;
   border-radius: 22px;
-  background: linear-gradient(
-    135deg,
-    #eef7ff 0%,
-    #f8fbff 50%,
-    #f0fdf7 100%
-  );
+  background: linear-gradient(135deg, #eef7ff 0%, #f8fbff 50%, #f0fdf7 100%);
   border: 1px solid rgba(30, 100, 160, 0.12);
   box-shadow: 0 10px 30px rgba(30, 70, 100, 0.08);
+  box-sizing: border-box;
 }
 
 .teacher-brand-main {
@@ -720,7 +336,7 @@
   justify-content: center;
   flex: 0 0 58px;
   border-radius: 16px;
-  background: #ffffff;
+  background: #fff;
   font-size: 31px;
   font-weight: 800;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
@@ -728,7 +344,7 @@
 
 .teacher-brand-title {
   font-size: clamp(24px, 3vw, 36px);
-  line-height: 1.15;
+  line-height: 1.2;
   font-weight: 850;
   letter-spacing: 0.02em;
 }
@@ -741,12 +357,109 @@
   opacity: 0.72;
 }
 
+.dashboard-flashes {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0;
+}
 
-/* Điện thoại */
+.dashboard-flash {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+}
+
+.dashboard-flash.success {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #065f46;
+}
+
+.dashboard-flash.error {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+.selected-files {
+  padding: 10px 12px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  color: #475569;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.question-bank-item {
+  padding: 20px 0;
+  border-bottom: 1px solid rgba(100, 116, 139, 0.2);
+}
+
+.question-bank-item:last-child {
+  border-bottom: none;
+}
+
+.question-bank-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.question-bank-meta span {
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  font-size: 0.82rem;
+}
+
+.question-bank-text,
+.question-bank-explanation {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+
+.question-bank-options {
+  margin-top: 12px;
+}
+
+.question-bank-options p {
+  padding: 8px 10px;
+  margin: 6px 0;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.question-bank-options .correct-option {
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.question-bank-options .correct-option b {
+  margin-left: 6px;
+}
+
+.question-bank-item details {
+  margin-top: 12px;
+}
+
+.question-bank-item summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.question-bank-explanation {
+  margin-top: 10px;
+  padding: 12px;
+  background: #f8fafc;
+  border-radius: 10px;
+}
+
 @media (max-width: 600px) {
-
   .teacher-brand {
-    padding: 20px 16px;
+    padding: 20px 14px;
     margin-bottom: 20px;
   }
 
@@ -770,8 +483,77 @@
     font-size: 14px;
   }
 
+  .question-bank-meta {
+    gap: 6px;
+  }
 }
-
 </style>
 
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const input = document.getElementById('tex-file');
+  const fileList = document.getElementById('tex-file-list');
+  const form = document.getElementById('tex-import-form');
+
+  if (input && fileList) {
+    input.addEventListener('change', function () {
+      const files = Array.from(input.files || []);
+
+      if (files.length === 0) {
+        fileList.textContent = 'Chưa chọn tệp nào.';
+        return;
+      }
+
+      const totalSize = files.reduce(function (sum, file) {
+        return sum + file.size;
+      }, 0);
+
+      const list = document.createElement('ul');
+
+      files.forEach(function (file) {
+        const item = document.createElement('li');
+        item.textContent = file.name;
+        list.appendChild(item);
+      });
+
+      fileList.replaceChildren();
+
+      const heading = document.createElement('strong');
+      heading.textContent = 'Đã chọn ' + files.length + ' tệp';
+      fileList.appendChild(heading);
+      fileList.appendChild(list);
+
+      const size = document.createElement('div');
+      size.textContent = 'Tổng dung lượng: ' + (totalSize / 1024 / 1024).toFixed(2) + ' MB';
+      fileList.appendChild(size);
+    });
+  }
+
+  if (form && input) {
+    form.addEventListener('submit', function (event) {
+      const files = Array.from(input.files || []);
+
+      if (files.length === 0) {
+        event.preventDefault();
+        alert('Thầy vui lòng chọn ít nhất một file .tex.');
+        return;
+      }
+
+      const invalid = files.filter(function (file) {
+        return !file.name.toLowerCase().endsWith('.tex');
+      });
+
+      if (invalid.length > 0) {
+        event.preventDefault();
+        alert('Chỉ được chọn các file có phần mở rộng .tex.');
+        return;
+      }
+
+      if (!confirm('Thầy muốn nhập ' + files.length + ' file .tex vào chuyên đề đã chọn?')) {
+        event.preventDefault();
+      }
+    });
+  }
+});
+</script>
 {% endblock %}
