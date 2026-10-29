@@ -1,1 +1,129 @@
-{% extends 'base.html' %}{% block content %}<section class="hero"><div><span class="pill">LUYỆN TRẮC NGHIỆM TOÁN 12</span><h1>Học đúng chỗ.<br><span>Luyện đúng cách.</span></h1><p>Nhập mã học sinh để bắt đầu luyện tập. Mỗi học sinh có một hồ sơ và lịch sử riêng.</p><form method="post" action="/login" class="login"><input name="code" placeholder="Ví dụ: T12C3-K7P4X9" autofocus><button>Vào học →</button></form><a class="teacher-link" href="/teacher/login">Dành cho giáo viên</a></div><div class="card preview"><b>Hôm nay em sẽ làm gì?</b><div class="mini">📈 Hàm số <span>10 câu</span></div><div class="mini">∫ Nguyên hàm – Tích phân <span>10 câu</span></div><div class="mini">📐 Oxyz <span>10 câu</span></div><div class="mini">🎲 Xác suất <span>10 câu</span></div></div></section>{% endblock %}
+
+{% extends 'base.html' %}
+
+{% block content %}
+
+<section class="login-brand">
+  <div class="login-brand-icon">∑</div>
+  <div class="login-brand-title">HỌC TOÁN CÙNG THẦY ĐĂNG</div>
+  <div class="login-brand-slogan">5 phút mỗi ngày – Rinh ngay 10 điểm</div>
+  <div class="login-brand-note">Học chủ động · Luyện mỗi ngày · Tự tin bứt phá</div>
+</section>
+
+<section class="hero">
+  <div class="hero-content">
+    <span class="pill">LUYỆN TRẮC NGHIỆM TOÁN 12</span>
+
+    <h1>Học đúng chỗ.<br><span>Luyện đúng cách.</span></h1>
+
+    <p>
+      Nhập mã học sinh để bắt đầu luyện tập.
+      Mỗi học sinh có một hồ sơ và lịch sử riêng.
+    </p>
+
+    <form method="post" action="/login" class="login">
+      <input
+        name="code"
+        placeholder="Ví dụ: T12C3-K7P4X9"
+        autocomplete="off"
+        autofocus
+        required
+      >
+      <button type="submit">Vào học →</button>
+    </form>
+
+    <a class="teacher-link" href="/teacher/login">Dành cho giáo viên</a>
+  </div>
+
+  <div class="card preview">
+    <b>Hôm nay em sẽ làm gì?</b>
+    <div class="mini">📈 Hàm số <span>10 câu</span></div>
+    <div class="mini">∫ Nguyên hàm – Tích phân <span>10 câu</span></div>
+    <div class="mini">📐 Oxyz <span>10 câu</span></div>
+    <div class="mini">🎲 Xác suất <span>10 câu</span></div>
+  </div>
+</section>
+
+<style>
+.login-brand {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 30px;
+  padding: 28px 20px;
+  text-align: center;
+  border: 1px solid rgba(30, 100, 160, 0.14);
+  border-radius: 22px;
+  background: linear-gradient(
+    135deg,
+    #eef7ff 0%,
+    #f8fbff 48%,
+    #effdf5 100%
+  );
+  box-shadow: 0 10px 30px rgba(30, 70, 100, 0.07);
+}
+
+.login-brand-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 12px;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #1769aa;
+  font-size: 32px;
+  font-weight: 850;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.07);
+}
+
+.login-brand-title {
+  color: #174a78;
+  font-size: clamp(23px, 4vw, 36px);
+  font-weight: 850;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+}
+
+.login-brand-slogan {
+  margin-top: 10px;
+  color: #25845b;
+  font-size: clamp(16px, 2.2vw, 21px);
+  font-weight: 750;
+}
+
+.login-brand-note {
+  margin-top: 9px;
+  color: #64748b;
+  font-size: 14px;
+}
+
+@media (max-width: 600px) {
+  .login-brand {
+    margin-bottom: 22px;
+    padding: 22px 14px;
+    border-radius: 17px;
+  }
+
+  .login-brand-icon {
+    width: 48px;
+    height: 48px;
+    font-size: 27px;
+    border-radius: 13px;
+  }
+
+  .login-brand-title {
+    font-size: 22px;
+  }
+
+  .login-brand-slogan {
+    font-size: 16px;
+  }
+
+  .login-brand-note {
+    font-size: 12px;
+  }
+}
+</style>
+
+{% endblock %}
