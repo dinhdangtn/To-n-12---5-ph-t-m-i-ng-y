@@ -1,7 +1,12 @@
-from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
+
+from flask import (
+    Flask, render_template, request, redirect,
+    url_for, session, flash, jsonify
+)
 import sqlite3
 import os
 import secrets
+import random
 from functools import wraps
 from urllib.parse import urlparse, parse_qsl, urlencode, urlunparse
 
@@ -35,10 +40,8 @@ DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
 if os.environ.get('RENDER') and not DATABASE_URL:
     raise RuntimeError(
         'Thiếu DATABASE_URL trên Render. '
-        'Hãy cấu hình PostgreSQL Supabase trước khi khởi động app '
-        'để tránh lưu dữ liệu vào ổ đĩa tạm.'
+        'Hãy cấu hình PostgreSQL trước khi khởi động ứng dụng.'
     )
-
 
 app = Flask(__name__)
 
@@ -51,9 +54,6 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE='Lax',
     SESSION_COOKIE_SECURE=os.environ.get('COOKIE_SECURE', '0') == '1',
-
-    # Cho phép upload nhiều file .tex.
-    # 8 MB là đủ cho nhiều file đề LaTeX thông thường.
     MAX_CONTENT_LENGTH=8 * 1024 * 1024,
 )
 
@@ -63,10 +63,6 @@ app.config.update(
 # =========================================================
 
 class DBConnection:
-    """
-    Wrapper nhỏ để dùng chung SQLite và PostgreSQL.
-    """
-
     def __init__(self, raw, is_postgres=False):
         self.raw = raw
         self.is_postgres = is_postgres
@@ -74,13 +70,11 @@ class DBConnection:
     def execute(self, sql, params=()):
         if self.is_postgres:
             sql = sql.replace('?', '%s')
-
         return self.raw.execute(sql, params)
 
     def executemany(self, sql, params):
         if self.is_postgres:
             sql = sql.replace('?', '%s')
-
         return self.raw.executemany(sql, params)
 
     def __getattr__(self, name):
@@ -88,45 +82,24 @@ class DBConnection:
 
 
 def _postgres_url():
-    """
-    Chuẩn hóa DATABASE_URL cho PostgreSQL/Supabase.
-    """
-
     url = DATABASE_URL
 
     if url.startswith('postgres://'):
         url = 'postgresql://' + url[len('postgres://'):]
 
     parsed = urlparse(url)
-
-    query = dict(
-        parse_qsl(
-            parsed.query,
-            keep_blank_values=True
-        )
-    )
-
-    # Supabase yêu cầu TLS.
+    query = dict(parse_qsl(parsed.query, keep_blank_values=True))
     query.setdefault('sslmode', 'require')
 
-    return urlunparse(
-        parsed._replace(
-            query=urlencode(query)
-        )
-    )
+    return urlunparse(parsed._replace(query=urlencode(query)))
 
 
 def db():
-    """
-    Tạo kết nối database.
-    """
-
     if DATABASE_URL:
-
         if psycopg is None:
             raise RuntimeError(
                 'Cần cài psycopg để kết nối PostgreSQL. '
-                'Chạy pip install -r requirements.txt.'
+                'Kiểm tra requirements.txt.'
             )
 
         raw = psycopg.connect(
@@ -135,27 +108,13 @@ def db():
             connect_timeout=10
         )
 
-        return DBConnection(
-            raw,
-            is_postgres=True
-        )
+        return DBConnection(raw, is_postgres=True)
 
-    # SQLite chạy local
-    raw = sqlite3.connect(
-        DB,
-        timeout=15
-    )
-
+    raw = sqlite3.connect(DB, timeout=15)
     raw.row_factory = sqlite3.Row
+    raw.execute('PRAGMA foreign_keys = ON')
 
-    raw.execute(
-        'PRAGMA foreign_keys = ON'
-    )
-
-    return DBConnection(
-        raw,
-        is_postgres=False
-    )
+    return DBConnection(raw, is_postgres=False)
 
 
 # =========================================================
@@ -163,313 +122,225 @@ def db():
 # =========================================================
 
 def init_db():
-
     con = db()
 
-    if con.is_postgres:
-
-        schema = '''
-        CREATE TABLE IF NOT EXISTS students (
-          id BIGSERIAL PRIMARY KEY,
-          code TEXT UNIQUE NOT NULL,
-          name TEXT NOT NULL,
-          class_name TEXT NOT NULL,
-          active INTEGER NOT NULL DEFAULT 1
-        );
-
-        CREATE TABLE IF NOT EXISTS topics (
-          id BIGSERIAL PRIMARY KEY,
-          name TEXT UNIQUE NOT NULL
-        );
-
-        CREATE TABLE IF NOT EXISTS questions (
-          id BIGSERIAL PRIMARY KEY,
-          topic_id BIGINT NOT NULL REFERENCES topics(id),
-          question TEXT NOT NULL,
-          option_a TEXT NOT NULL,
-          option_b TEXT NOT NULL,
-          option_c TEXT NOT NULL,
-          option_d TEXT NOT NULL,
-          answer TEXT NOT NULL CHECK(answer IN ('A','B','C','D')),
-          explanation TEXT NOT NULL DEFAULT '',
-          difficulty TEXT NOT NULL DEFAULT 'Thông hiểu'
-        );
-
-        CREATE TABLE IF NOT EXISTS attempts (
-          id BIGSERIAL PRIMARY KEY,
-          student_id BIGINT NOT NULL REFERENCES students(id),
-          question_id BIGINT NOT NULL REFERENCES questions(id),
-          selected TEXT NOT NULL,
-          is_correct INTEGER NOT NULL,
-          created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-        );
-
-        CREATE TABLE IF NOT EXISTS assignments (
-          id BIGSERIAL PRIMARY KEY,
-          title TEXT NOT NULL,
-          topic_id BIGINT NOT NULL REFERENCES topics(id),
-          question_count INTEGER NOT NULL DEFAULT 10,
-          class_name TEXT NOT NULL,
-          created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-        );
-        '''
-
-        for statement in schema.split(';'):
-
-            if statement.strip():
-                con.execute(statement)
-
-    else:
-
-        con.executescript(
-            '''
+    try:
+        if con.is_postgres:
+            schema = '''
             CREATE TABLE IF NOT EXISTS students (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              code TEXT UNIQUE NOT NULL,
-              name TEXT NOT NULL,
-              class_name TEXT NOT NULL,
-              active INTEGER NOT NULL DEFAULT 1
+                id BIGSERIAL PRIMARY KEY,
+                code TEXT UNIQUE NOT NULL,
+                name TEXT NOT NULL,
+                class_name TEXT NOT NULL,
+                active INTEGER NOT NULL DEFAULT 1
             );
 
             CREATE TABLE IF NOT EXISTS topics (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              name TEXT UNIQUE NOT NULL
+                id BIGSERIAL PRIMARY KEY,
+                name TEXT UNIQUE NOT NULL
             );
 
             CREATE TABLE IF NOT EXISTS questions (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              topic_id INTEGER NOT NULL,
-              question TEXT NOT NULL,
-              option_a TEXT NOT NULL,
-              option_b TEXT NOT NULL,
-              option_c TEXT NOT NULL,
-              option_d TEXT NOT NULL,
-              answer TEXT NOT NULL CHECK(answer IN ('A','B','C','D')),
-              explanation TEXT NOT NULL DEFAULT '',
-              difficulty TEXT NOT NULL DEFAULT 'Thông hiểu',
-              FOREIGN KEY(topic_id) REFERENCES topics(id)
+                id BIGSERIAL PRIMARY KEY,
+                topic_id BIGINT NOT NULL REFERENCES topics(id),
+                question TEXT NOT NULL,
+                option_a TEXT NOT NULL,
+                option_b TEXT NOT NULL,
+                option_c TEXT NOT NULL,
+                option_d TEXT NOT NULL,
+                answer TEXT NOT NULL CHECK(answer IN ('A','B','C','D')),
+                explanation TEXT NOT NULL DEFAULT '',
+                difficulty TEXT NOT NULL DEFAULT 'Thông hiểu'
             );
 
             CREATE TABLE IF NOT EXISTS attempts (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              student_id INTEGER NOT NULL,
-              question_id INTEGER NOT NULL,
-              selected TEXT NOT NULL,
-              is_correct INTEGER NOT NULL,
-              created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-              FOREIGN KEY(student_id) REFERENCES students(id),
-              FOREIGN KEY(question_id) REFERENCES questions(id)
+                id BIGSERIAL PRIMARY KEY,
+                student_id BIGINT NOT NULL REFERENCES students(id),
+                question_id BIGINT NOT NULL REFERENCES questions(id),
+                selected TEXT NOT NULL,
+                is_correct INTEGER NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
 
             CREATE TABLE IF NOT EXISTS assignments (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              title TEXT NOT NULL,
-              topic_id INTEGER NOT NULL,
-              question_count INTEGER NOT NULL DEFAULT 10,
-              class_name TEXT NOT NULL,
-              created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-              FOREIGN KEY(topic_id) REFERENCES topics(id)
+                id BIGSERIAL PRIMARY KEY,
+                title TEXT NOT NULL,
+                topic_id BIGINT NOT NULL REFERENCES topics(id),
+                question_count INTEGER NOT NULL DEFAULT 10,
+                class_name TEXT NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
             '''
-        )
 
-    # -----------------------------------------------------
-    # Tạo chuyên đề mẫu nếu database chưa có
-    # -----------------------------------------------------
+            for statement in schema.split(';'):
+                if statement.strip():
+                    con.execute(statement)
 
-    if con.execute(
-        'SELECT COUNT(*) AS n FROM topics'
-    ).fetchone()['n'] == 0:
+        else:
+            con.executescript('''
+            CREATE TABLE IF NOT EXISTS students (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                code TEXT UNIQUE NOT NULL,
+                name TEXT NOT NULL,
+                class_name TEXT NOT NULL,
+                active INTEGER NOT NULL DEFAULT 1
+            );
 
-        con.executemany(
-            'INSERT INTO topics(name) VALUES (?)',
-            [
-                ('Hàm số',),
-                ('Nguyên hàm – Tích phân',),
-                ('Oxyz',),
-                ('Xác suất',)
-            ]
-        )
+            CREATE TABLE IF NOT EXISTS topics (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT UNIQUE NOT NULL
+            );
 
-    # -----------------------------------------------------
-    # Tạo học sinh mẫu nếu database chưa có
-    # -----------------------------------------------------
+            CREATE TABLE IF NOT EXISTS questions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                topic_id INTEGER NOT NULL,
+                question TEXT NOT NULL,
+                option_a TEXT NOT NULL,
+                option_b TEXT NOT NULL,
+                option_c TEXT NOT NULL,
+                option_d TEXT NOT NULL,
+                answer TEXT NOT NULL CHECK(answer IN ('A','B','C','D')),
+                explanation TEXT NOT NULL DEFAULT '',
+                difficulty TEXT NOT NULL DEFAULT 'Thông hiểu',
+                FOREIGN KEY(topic_id) REFERENCES topics(id)
+            );
 
-    if con.execute(
-        'SELECT COUNT(*) AS n FROM students'
-    ).fetchone()['n'] == 0:
+            CREATE TABLE IF NOT EXISTS attempts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                student_id INTEGER NOT NULL,
+                question_id INTEGER NOT NULL,
+                selected TEXT NOT NULL,
+                is_correct INTEGER NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(student_id) REFERENCES students(id),
+                FOREIGN KEY(question_id) REFERENCES questions(id)
+            );
 
-        con.executemany(
-            '''
-            INSERT INTO students(code,name,class_name)
-            VALUES (?,?,?)
-            ''',
-            [
+            CREATE TABLE IF NOT EXISTS assignments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                topic_id INTEGER NOT NULL,
+                question_count INTEGER NOT NULL DEFAULT 10,
+                class_name TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY(topic_id) REFERENCES topics(id)
+            );
+            ''')
+
+        # Tạo chuyên đề mặc định nếu chưa có
+        if con.execute('SELECT COUNT(*) AS n FROM topics').fetchone()['n'] == 0:
+            con.executemany(
+                'INSERT INTO topics(name) VALUES (?)',
+                [
+                    ('Hàm số',),
+                    ('Nguyên hàm – Tích phân',),
+                    ('Oxyz',),
+                    ('Xác suất',)
+                ]
+            )
+
+        # Tạo học sinh mẫu nếu chưa có
+        if con.execute('SELECT COUNT(*) AS n FROM students').fetchone()['n'] == 0:
+            con.executemany(
+                '''
+                INSERT INTO students(code, name, class_name)
+                VALUES (?, ?, ?)
+                ''',
+                [
+                    ('T12C3-K7P4X9', 'Nguyễn Văn An', '12C3'),
+                    ('T12C3-M2Q8L1', 'Trần Minh Bình', '12C3'),
+                    ('T12C4-P4A7Z6', 'Lê Hoàng Chi', '12C4')
+                ]
+            )
+
+        # Chỉ tạo câu mẫu nếu ngân hàng hoàn toàn trống.
+        # Nếu thầy xóa toàn bộ câu hỏi, các câu mẫu này sẽ được tạo lại
+        # khi ứng dụng khởi động. Vì vậy, khi nạp ngân hàng mới, hãy nạp
+        # đủ câu hỏi trước hoặc bỏ khối dữ liệu mẫu này nếu không cần.
+        if con.execute('SELECT COUNT(*) AS n FROM questions').fetchone()['n'] == 0:
+            topic_rows = con.execute('SELECT * FROM topics').fetchall()
+            topic_map = {r['name']: r['id'] for r in topic_rows}
+
+            qs = [
                 (
-                    'T12C3-K7P4X9',
-                    'Nguyễn Văn An',
-                    '12C3'
+                    topic_map['Hàm số'],
+                    'Cho hàm số f(x)=x³−3x²+2. Số điểm cực trị của hàm số là?',
+                    '0', '1', '2', '3', 'C',
+                    "f'(x)=3x(x−2), có hai nghiệm phân biệt và đổi dấu qua mỗi nghiệm nên hàm số có 2 điểm cực trị.",
+                    'Nhận biết'
                 ),
                 (
-                    'T12C3-M2Q8L1',
-                    'Trần Minh Bình',
-                    '12C3'
+                    topic_map['Hàm số'],
+                    'Giá trị nhỏ nhất của hàm số f(x)=x²−4x+5 trên R là?',
+                    '0', '1', '2', '4', 'B',
+                    'f(x)=(x−2)²+1 nên giá trị nhỏ nhất là 1.',
+                    'Thông hiểu'
                 ),
                 (
-                    'T12C4-P4A7Z6',
-                    'Lê Hoàng Chi',
-                    '12C4'
+                    topic_map['Nguyên hàm – Tích phân'],
+                    'Một nguyên hàm của f(x)=2x+3 là?',
+                    'x²+3x+C', '2x²+3x+C', 'x²+3+C', '2x+3x+C',
+                    'A', '∫(2x+3)dx=x²+3x+C.', 'Nhận biết'
+                ),
+                (
+                    topic_map['Nguyên hàm – Tích phân'],
+                    'Tính ∫₀¹ 2x dx bằng?',
+                    '0', '1', '2', '4', 'B',
+                    'Nguyên hàm của 2x là x²; x²|₀¹=1.', 'Nhận biết'
+                ),
+                (
+                    topic_map['Oxyz'],
+                    'Trong không gian Oxyz, mặt phẳng x+2y−z+3=0 có một vectơ pháp tuyến là?',
+                    '(1;2;−1)', '(1;−2;−1)', '(2;1;−1)', '(1;2;1)',
+                    'A', 'Các hệ số của x,y,z tạo thành vectơ pháp tuyến (1;2;−1).',
+                    'Nhận biết'
+                ),
+                (
+                    topic_map['Xác suất'],
+                    'Một hộp có 3 bi đỏ và 2 bi xanh. Lấy ngẫu nhiên 1 bi. Xác suất lấy được bi đỏ là?',
+                    '2/5', '3/5', '1/2', '3/2', 'B',
+                    'Có 3 kết quả đỏ trên tổng 5 viên bi nên xác suất là 3/5.',
+                    'Nhận biết'
                 )
             ]
-        )
 
-    # -----------------------------------------------------
-    # Tạo câu hỏi mẫu nếu database chưa có
-    # -----------------------------------------------------
-
-    if con.execute(
-        'SELECT COUNT(*) AS n FROM questions'
-    ).fetchone()['n'] == 0:
-
-        topics = {
-            r['name']: r['id']
-            for r in con.execute(
-                'SELECT * FROM topics'
+            con.executemany(
+                '''
+                INSERT INTO questions(
+                    topic_id, question,
+                    option_a, option_b, option_c, option_d,
+                    answer, explanation, difficulty
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ''',
+                qs
             )
-        }
 
-        qs = [
+        con.commit()
 
-            (
-                topics['Hàm số'],
-                'Cho hàm số f(x)=x³−3x²+2. Số điểm cực trị của hàm số là?',
-                '0',
-                '1',
-                '2',
-                '3',
-                'C',
-                "f'(x)=3x(x−2), có hai nghiệm phân biệt và đổi dấu qua mỗi nghiệm nên hàm số có 2 điểm cực trị.",
-                'Nhận biết'
-            ),
-
-            (
-                topics['Hàm số'],
-                'Giá trị nhỏ nhất của hàm số f(x)=x²−4x+5 trên R là?',
-                '0',
-                '1',
-                '2',
-                '4',
-                'B',
-                'f(x)=(x−2)²+1 nên giá trị nhỏ nhất là 1.',
-                'Thông hiểu'
-            ),
-
-            (
-                topics['Nguyên hàm – Tích phân'],
-                'Một nguyên hàm của f(x)=2x+3 là?',
-                'x²+3x+C',
-                '2x²+3x+C',
-                'x²+3+C',
-                '2x+3x+C',
-                'A',
-                '∫(2x+3)dx=x²+3x+C.',
-                'Nhận biết'
-            ),
-
-            (
-                topics['Nguyên hàm – Tích phân'],
-                'Tính ∫₀¹ 2x dx bằng?',
-                '0',
-                '1',
-                '2',
-                '4',
-                'B',
-                'Nguyên hàm của 2x là x²; x²|₀¹=1.',
-                'Nhận biết'
-            ),
-
-            (
-                topics['Oxyz'],
-                'Trong không gian Oxyz, mặt phẳng x+2y−z+3=0 có một vectơ pháp tuyến là?',
-                '(1;2;−1)',
-                '(1;−2;−1)',
-                '(2;1;−1)',
-                '(1;2;1)',
-                'A',
-                'Các hệ số của x,y,z tạo thành vectơ pháp tuyến (1;2;−1).',
-                'Nhận biết'
-            ),
-
-            (
-                topics['Xác suất'],
-                'Một hộp có 3 bi đỏ và 2 bi xanh. Lấy ngẫu nhiên 1 bi. Xác suất lấy được bi đỏ là?',
-                '2/5',
-                '3/5',
-                '1/2',
-                '3/2',
-                'B',
-                'Có 3 kết quả đỏ trên tổng 5 viên bi nên xác suất là 3/5.',
-                'Nhận biết'
-            )
-        ]
-
-        con.executemany(
-            '''
-            INSERT INTO questions(
-                topic_id,
-                question,
-                option_a,
-                option_b,
-                option_c,
-                option_d,
-                answer,
-                explanation,
-                difficulty
-            )
-            VALUES (?,?,?,?,?,?,?,?,?)
-            ''',
-            qs
-        )
-
-    con.commit()
-    con.close()
+    finally:
+        con.close()
 
 
 # =========================================================
-# DECORATOR - HỌC SINH
+# DECORATORS
 # =========================================================
 
 def student_required(f):
-
     @wraps(f)
-    def w(*a, **kw):
-
+    def w(*args, **kwargs):
         if 'student_id' not in session:
-            return redirect(
-                url_for('login')
-            )
-
-        return f(*a, **kw)
-
+            return redirect(url_for('home'))
+        return f(*args, **kwargs)
     return w
 
 
-# =========================================================
-# DECORATOR - GIÁO VIÊN
-# =========================================================
-
 def teacher_required(f):
-
     @wraps(f)
-    def w(*a, **kw):
-
+    def w(*args, **kwargs):
         if not session.get('teacher'):
-            return redirect(
-                url_for('teacher_login')
-            )
-
-        return f(*a, **kw)
-
+            return redirect(url_for('teacher_login'))
+        return f(*args, **kwargs)
     return w
 
 
@@ -479,114 +350,62 @@ def teacher_required(f):
 
 @app.route('/health')
 def health():
-
     try:
-
         con = db()
-
-        con.execute(
-            'SELECT 1'
-        )
-
+        con.execute('SELECT 1')
         con.close()
-
-        return jsonify(
-            status='ok',
-            database='connected'
-        ), 200
-
+        return jsonify(status='ok', database='connected'), 200
     except Exception:
-
-        app.logger.exception(
-            'Health check failed'
-        )
-
-        return jsonify(
-            status='error',
-            database='unavailable'
-        ), 503
+        app.logger.exception('Health check failed')
+        return jsonify(status='error', database='unavailable'), 503
 
 
 # =========================================================
-# TRANG CHỦ HỌC SINH
+# TRANG CHỦ / ĐĂNG NHẬP HỌC SINH
 # =========================================================
 
 @app.route('/')
 def home():
-
     if session.get('student_id'):
-        return redirect(
-            url_for('student_home')
-        )
+        return redirect(url_for('student_home'))
+    return render_template('login.html')
 
-    return render_template(
-        'login.html'
-    )
-
-
-# =========================================================
-# ĐĂNG NHẬP HỌC SINH
-# =========================================================
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
-
     if request.method == 'GET':
-        return redirect(
-            url_for('home')
-        )
+        return redirect(url_for('home'))
 
-    code = request.form.get(
-        'code',
-        ''
-    ).strip().upper()
+    code = request.form.get('code', '').strip().upper()
 
     con = db()
+    try:
+        student = con.execute(
+            '''
+            SELECT *
+            FROM students
+            WHERE code=? AND active=1
+            ''',
+            (code,)
+        ).fetchone()
+    finally:
+        con.close()
 
-    s = con.execute(
-        '''
-        SELECT *
-        FROM students
-        WHERE code=?
-          AND active=1
-        ''',
-        (code,)
-    ).fetchone()
+    if not student:
+        flash('Mã học sinh không hợp lệ hoặc đã bị khóa.', 'error')
+        return redirect(url_for('home'))
 
-    con.close()
+    session['student_id'] = student['id']
+    session['student_name'] = student['name']
+    session['class_name'] = student['class_name']
 
-    if not s:
+    return redirect(url_for('student_home'))
 
-        flash(
-            'Mã học sinh không hợp lệ hoặc đã bị khóa.',
-            'error'
-        )
-
-        return redirect(
-            url_for('home')
-        )
-
-    session['student_id'] = s['id']
-    session['student_name'] = s['name']
-    session['class_name'] = s['class_name']
-
-    return redirect(
-        url_for('student_home')
-    )
-
-
-# =========================================================
-# ĐĂNG XUẤT HỌC SINH
-# =========================================================
 
 @app.route('/logout')
 def logout():
-
     session.clear()
-
-    return redirect(
-        url_for('home')
-    )
+    return redirect(url_for('home'))
 
 
 # =========================================================
@@ -596,100 +415,248 @@ def logout():
 @app.route('/student')
 @student_required
 def student_home():
-
     con = db()
 
-    topics = con.execute(
-        '''
-        SELECT
-            t.*,
-            COUNT(q.id) AS n
-        FROM topics t
-        LEFT JOIN questions q
-            ON q.topic_id=t.id
-        GROUP BY t.id
-        '''
-    ).fetchall()
+    try:
+        topics = con.execute(
+            '''
+            SELECT t.*, COUNT(q.id) AS n
+            FROM topics t
+            LEFT JOIN questions q ON q.topic_id=t.id
+            GROUP BY t.id
+            ORDER BY t.id
+            '''
+        ).fetchall()
 
-    stats = con.execute(
-        '''
-        SELECT
-            COUNT(*) AS total,
-            COALESCE(SUM(is_correct),0) AS correct
-        FROM attempts
-        WHERE student_id=?
-        ''',
-        (session['student_id'],)
-    ).fetchone()
+        stats = con.execute(
+            '''
+            SELECT
+                COUNT(*) AS total,
+                COALESCE(SUM(is_correct), 0) AS correct
+            FROM attempts
+            WHERE student_id=?
+            ''',
+            (session['student_id'],)
+        ).fetchone()
 
-    wrong = con.execute(
-        '''
-        SELECT
-            COUNT(DISTINCT question_id) AS n
-        FROM attempts
-        WHERE student_id=?
-          AND is_correct=0
-        ''',
-        (session['student_id'],)
-    ).fetchone()['n']
+        wrong_count = con.execute(
+            '''
+            SELECT COUNT(DISTINCT question_id) AS n
+            FROM attempts
+            WHERE student_id=? AND is_correct=0
+            ''',
+            (session['student_id'],)
+        ).fetchone()['n']
 
-    con.close()
+    finally:
+        con.close()
 
     return render_template(
         'student_home.html',
         topics=topics,
         stats=stats,
-        wrong=wrong
+        wrong=wrong_count
     )
 
 
 # =========================================================
-# LUYỆN TẬP
+# LUYỆN TẬP THEO CHUYÊN ĐỀ
 # =========================================================
 
 @app.route('/practice/<int:topic_id>')
 @student_required
 def practice(topic_id):
-
     con = db()
 
-    topic = con.execute(
-        '''
-        SELECT *
-        FROM topics
-        WHERE id=?
-        ''',
-        (topic_id,)
-    ).fetchone()
+    try:
+        topic = con.execute(
+            'SELECT * FROM topics WHERE id=?',
+            (topic_id,)
+        ).fetchone()
 
-    qs = con.execute(
-        '''
-        SELECT *
-        FROM questions
-        WHERE topic_id=?
-        ORDER BY RANDOM()
-        LIMIT 10
-        ''',
-        (topic_id,)
-    ).fetchall()
+        if not topic:
+            flash('Không tìm thấy chuyên đề.', 'error')
+            return redirect(url_for('student_home'))
 
-    con.close()
+        questions = con.execute(
+            '''
+            SELECT *
+            FROM questions
+            WHERE topic_id=?
+            ORDER BY RANDOM()
+            LIMIT 10
+            ''',
+            (topic_id,)
+        ).fetchall()
 
-    if not qs:
+    finally:
+        con.close()
 
-        flash(
-            'Chuyên đề này chưa có câu hỏi.',
-            'error'
-        )
-
-        return redirect(
-            url_for('student_home')
-        )
+    if not questions:
+        flash('Chuyên đề này chưa có câu hỏi.', 'error')
+        return redirect(url_for('student_home'))
 
     return render_template(
         'practice.html',
         topic=topic,
-        questions=qs
+        questions=questions
+    )
+
+
+# =========================================================
+# LUYỆN TẬP NGẪU NHIÊN
+# =========================================================
+
+@app.route('/practice-random')
+@student_required
+def practice_random():
+    student_id = session['student_id']
+    selected_topic_id = request.args.get('topic_id', '').strip()
+
+    con = db()
+
+    try:
+        topics = con.execute(
+            'SELECT id, name FROM topics ORDER BY id'
+        ).fetchall()
+
+        if not topics:
+            flash('Chưa có chuyên đề nào.', 'error')
+            return redirect(url_for('student_home'))
+
+        attempted_rows = con.execute(
+            '''
+            SELECT DISTINCT question_id
+            FROM attempts
+            WHERE student_id=?
+            ''',
+            (student_id,)
+        ).fetchall()
+
+        attempted_ids = {row['question_id'] for row in attempted_rows}
+
+        # Luyện ngẫu nhiên trong một chuyên đề nếu có topic_id.
+        if selected_topic_id:
+            try:
+                selected_topic_id = int(selected_topic_id)
+            except ValueError:
+                flash('Chuyên đề không hợp lệ.', 'error')
+                return redirect(url_for('student_home'))
+
+            topic = con.execute(
+                'SELECT id, name FROM topics WHERE id=?',
+                (selected_topic_id,)
+            ).fetchone()
+
+            if not topic:
+                flash('Không tìm thấy chuyên đề.', 'error')
+                return redirect(url_for('student_home'))
+
+            rows = con.execute(
+                'SELECT * FROM questions WHERE topic_id=?',
+                (selected_topic_id,)
+            ).fetchall()
+
+            unseen = [q for q in rows if q['id'] not in attempted_ids]
+            seen = [q for q in rows if q['id'] in attempted_ids]
+
+            random.shuffle(unseen)
+            random.shuffle(seen)
+
+            questions = (unseen + seen)[:10]
+            display_topic = {
+                'id': topic['id'],
+                'name': 'Luyện tập ngẫu nhiên - ' + topic['name']
+            }
+
+        else:
+            # Chỉ chọn chuyên đề có câu hỏi.
+            topic_question_lists = []
+
+            for topic in topics:
+                rows = con.execute(
+                    'SELECT * FROM questions WHERE topic_id=?',
+                    (topic['id'],)
+                ).fetchall()
+
+                if rows:
+                    unseen = [q for q in rows if q['id'] not in attempted_ids]
+                    seen = [q for q in rows if q['id'] in attempted_ids]
+
+                    random.shuffle(unseen)
+                    random.shuffle(seen)
+
+                    topic_question_lists.append({
+                        'topic': topic,
+                        'unseen': unseen,
+                        'seen': seen
+                    })
+
+            if len(topic_question_lists) < 4:
+                flash(
+                    'Cần có câu hỏi ở ít nhất 4 chuyên đề để tạo đề kết hợp.',
+                    'error'
+                )
+                return redirect(url_for('student_home'))
+
+            chosen_topics = random.sample(topic_question_lists, 4)
+            quotas = [3, 3, 2, 2]
+
+            questions = []
+            used_ids = set()
+
+            for item, quota in zip(chosen_topics, quotas):
+                candidates = item['unseen'] + item['seen']
+                picked_count = 0
+
+                for question in candidates:
+                    if question['id'] in used_ids:
+                        continue
+
+                    questions.append(question)
+                    used_ids.add(question['id'])
+                    picked_count += 1
+
+                    if picked_count >= quota:
+                        break
+
+            # Nếu thiếu câu do một chuyên đề không đủ câu hỏi,
+            # bổ sung từ 4 chuyên đề đã chọn.
+            if len(questions) < 10:
+                remaining = []
+
+                for item in chosen_topics:
+                    remaining.extend(item['unseen'])
+                    remaining.extend(item['seen'])
+
+                random.shuffle(remaining)
+
+                for question in remaining:
+                    if question['id'] not in used_ids:
+                        questions.append(question)
+                        used_ids.add(question['id'])
+
+                    if len(questions) >= 10:
+                        break
+
+            random.shuffle(questions)
+
+            display_topic = {
+                'id': 0,
+                'name': 'Luyện tập ngẫu nhiên - Kết hợp 4 chuyên đề'
+            }
+
+    finally:
+        con.close()
+
+    if not questions:
+        flash('Ngân hàng chưa có câu hỏi để luyện tập.', 'error')
+        return redirect(url_for('student_home'))
+
+    return render_template(
+        'practice.html',
+        topic=display_topic,
+        questions=questions
     )
 
 
@@ -700,68 +667,51 @@ def practice(topic_id):
 @app.route('/submit', methods=['POST'])
 @student_required
 def submit():
-
     ids = request.form.getlist('qid')
-
     con = db()
-
     results = []
 
-    for qid in ids:
+    try:
+        for qid in ids:
+            question = con.execute(
+                'SELECT * FROM questions WHERE id=?',
+                (qid,)
+            ).fetchone()
 
-        q = con.execute(
-            '''
-            SELECT *
-            FROM questions
-            WHERE id=?
-            ''',
-            (qid,)
-        ).fetchone()
+            selected = request.form.get('q_' + qid, '')
 
-        sel = request.form.get(
-            'q_' + qid,
-            ''
-        )
+            if question:
+                correct = int(selected == question['answer'])
 
-        if q:
-
-            ok = int(
-                sel == q['answer']
-            )
-
-            con.execute(
-                '''
-                INSERT INTO attempts(
-                    student_id,
-                    question_id,
-                    selected,
-                    is_correct
+                con.execute(
+                    '''
+                    INSERT INTO attempts(
+                        student_id, question_id, selected, is_correct
+                    )
+                    VALUES (?, ?, ?, ?)
+                    ''',
+                    (
+                        session['student_id'],
+                        qid,
+                        selected,
+                        correct
+                    )
                 )
-                VALUES(?,?,?,?)
-                ''',
-                (
-                    session['student_id'],
-                    qid,
-                    sel,
-                    ok
-                )
-            )
 
-            results.append(
-                (
-                    q,
-                    sel,
-                    ok
-                )
-            )
+                results.append((question, selected, correct))
 
-    con.commit()
-    con.close()
+        con.commit()
 
-    return render_template(
-        'result.html',
-        results=results
-    )
+    except Exception:
+        con.rollback()
+        app.logger.exception('Lỗi khi lưu bài làm')
+        flash('Không thể lưu kết quả. Vui lòng thử lại.', 'error')
+        return redirect(url_for('student_home'))
+
+    finally:
+        con.close()
+
+    return render_template('result.html', results=results)
 
 
 # =========================================================
@@ -771,66 +721,43 @@ def submit():
 @app.route('/wrong')
 @student_required
 def wrong():
-
     con = db()
 
-    rows = con.execute(
-        '''
-        SELECT
-            q.*,
-            MAX(a.created_at) AS last_time
-        FROM questions q
-        JOIN attempts a
-            ON a.question_id=q.id
-        WHERE a.student_id=?
-          AND a.is_correct=0
-        GROUP BY q.id
-        ORDER BY last_time DESC
-        ''',
-        (session['student_id'],)
-    ).fetchall()
+    try:
+        rows = con.execute(
+            '''
+            SELECT q.*, MAX(a.created_at) AS last_time
+            FROM questions q
+            JOIN attempts a ON a.question_id=q.id
+            WHERE a.student_id=? AND a.is_correct=0
+            GROUP BY q.id
+            ORDER BY last_time DESC
+            ''',
+            (session['student_id'],)
+        ).fetchall()
 
-    con.close()
+    finally:
+        con.close()
 
-    return render_template(
-        'wrong.html',
-        rows=rows
-    )
+    return render_template('wrong.html', rows=rows)
 
 
 # =========================================================
 # ĐĂNG NHẬP GIÁO VIÊN
 # =========================================================
 
-@app.route(
-    '/teacher/login',
-    methods=['GET', 'POST']
-)
+@app.route('/teacher/login', methods=['GET', 'POST'])
 def teacher_login():
-
     if request.method == 'POST':
-
-        if request.form.get(
-            'password'
-        ) == os.environ.get(
-            'TEACHER_PASSWORD',
-            'admin123'
+        if request.form.get('password') == os.environ.get(
+            'TEACHER_PASSWORD', 'admin123'
         ):
-
             session['teacher'] = True
+            return redirect(url_for('dashboard'))
 
-            return redirect(
-                url_for('dashboard')
-            )
+        flash('Mật khẩu không đúng.', 'error')
 
-        flash(
-            'Mật khẩu không đúng.',
-            'error'
-        )
-
-    return render_template(
-        'teacher_login.html'
-    )
+    return render_template('teacher_login.html')
 
 
 # =========================================================
@@ -840,143 +767,88 @@ def teacher_login():
 @app.route('/teacher')
 @teacher_required
 def dashboard():
-
-    search = request.args.get(
-        'search',
-        ''
-    ).strip()
-
-    topic_id = request.args.get(
-        'topic_id',
-        ''
-    ).strip()
+    search = request.args.get('search', '').strip()
+    topic_id = request.args.get('topic_id', '').strip()
 
     con = db()
 
-    # -----------------------------------------------------
-    # DANH SÁCH HỌC SINH
-    # -----------------------------------------------------
-
-    students = con.execute(
-        '''
-        SELECT
-            s.*,
-            COUNT(a.id) AS attempts,
-            COALESCE(
-                ROUND(
-                    100.0 * SUM(a.is_correct)
-                    / NULLIF(COUNT(a.id), 0),
-                    1
-                ),
-                0
-            ) AS accuracy
-        FROM students s
-        LEFT JOIN attempts a
-            ON a.student_id=s.id
-        GROUP BY s.id
-        ORDER BY s.class_name, s.name
-        '''
-    ).fetchall()
-
-    # -----------------------------------------------------
-    # DANH SÁCH CHUYÊN ĐỀ
-    # -----------------------------------------------------
-
-    topics = con.execute(
-        '''
-        SELECT
-            t.*,
-            COUNT(q.id) AS n
-        FROM topics t
-        LEFT JOIN questions q
-            ON q.topic_id=t.id
-        GROUP BY t.id
-        ORDER BY t.name
-        '''
-    ).fetchall()
-
-    # -----------------------------------------------------
-    # TỔNG SỐ CÂU HỎI
-    # -----------------------------------------------------
-
-    totals = con.execute(
-        '''
-        SELECT COUNT(*) AS questions
-        FROM questions
-        '''
-    ).fetchone()['questions']
-
-    # -----------------------------------------------------
-    # DANH SÁCH CÂU HỎI
-    # -----------------------------------------------------
-
-    sql = '''
-        SELECT
-            q.*,
-            t.name AS topic_name
-        FROM questions q
-        LEFT JOIN topics t
-            ON t.id=q.topic_id
-        WHERE 1=1
-    '''
-
-    params = []
-
-    # Tìm kiếm
-    if search:
-
-        like = f'%{search}%'
-
-        sql += '''
-            AND (
-                q.question LIKE ?
-                OR q.option_a LIKE ?
-                OR q.option_b LIKE ?
-                OR q.option_c LIKE ?
-                OR q.option_d LIKE ?
-                OR q.explanation LIKE ?
-            )
-        '''
-
-        params.extend(
-            [like] * 6
-        )
-
-    # Lọc chuyên đề
-    if topic_id:
-
-        try:
-
-            int(topic_id)
-
-            sql += '''
-                AND q.topic_id=?
+    try:
+        students = con.execute(
             '''
+            SELECT
+                s.*,
+                COUNT(a.id) AS attempts,
+                COALESCE(
+                    ROUND(
+                        100.0 * SUM(a.is_correct)
+                        / NULLIF(COUNT(a.id), 0),
+                        1
+                    ),
+                    0
+                ) AS accuracy
+            FROM students s
+            LEFT JOIN attempts a ON a.student_id=s.id
+            GROUP BY s.id
+            ORDER BY s.class_name, s.name
+            '''
+        ).fetchall()
 
-            params.append(
-                topic_id
-            )
+        topics = con.execute(
+            '''
+            SELECT t.*, COUNT(q.id) AS n
+            FROM topics t
+            LEFT JOIN questions q ON q.topic_id=t.id
+            GROUP BY t.id
+            ORDER BY t.name
+            '''
+        ).fetchall()
 
-        except ValueError:
+        total_questions = con.execute(
+            'SELECT COUNT(*) AS questions FROM questions'
+        ).fetchone()['questions']
 
-            topic_id = ''
+        sql = '''
+            SELECT q.*, t.name AS topic_name
+            FROM questions q
+            LEFT JOIN topics t ON t.id=q.topic_id
+            WHERE 1=1
+        '''
+        params = []
 
-    sql += '''
-        ORDER BY q.id DESC
-    '''
+        if search:
+            like = f'%{search}%'
+            sql += '''
+                AND (
+                    q.question LIKE ?
+                    OR q.option_a LIKE ?
+                    OR q.option_b LIKE ?
+                    OR q.option_c LIKE ?
+                    OR q.option_d LIKE ?
+                    OR q.explanation LIKE ?
+                )
+            '''
+            params.extend([like] * 6)
 
-    questions = con.execute(
-        sql,
-        tuple(params)
-    ).fetchall()
+        if topic_id:
+            try:
+                topic_id = int(topic_id)
+                sql += ' AND q.topic_id=?'
+                params.append(topic_id)
+            except ValueError:
+                topic_id = ''
 
-    con.close()
+        sql += ' ORDER BY q.id DESC'
+
+        questions = con.execute(sql, tuple(params)).fetchall()
+
+    finally:
+        con.close()
 
     return render_template(
         'dashboard.html',
         students=students,
         topics=topics,
-        total_questions=totals,
+        total_questions=total_questions,
         questions=questions
     )
 
@@ -985,317 +857,145 @@ def dashboard():
 # THÊM HỌC SINH
 # =========================================================
 
-@app.route(
-    '/teacher/students/add',
-    methods=['POST']
-)
+@app.route('/teacher/students/add', methods=['POST'])
 @teacher_required
 def add_student():
-
-    name = request.form.get(
-        'name',
-        ''
-    ).strip()
-
-    cls = request.form.get(
-        'class_name',
-        ''
-    ).strip()
-
-    code = request.form.get(
-        'code',
-        ''
-    ).strip().upper()
+    name = request.form.get('name', '').strip()
+    class_name = request.form.get('class_name', '').strip()
+    code = request.form.get('code', '').strip().upper()
 
     if not code:
+        code = 'T' + secrets.token_hex(5).upper()
 
-        code = (
-            'T' +
-            secrets.token_hex(5).upper()
-        )
-
-    if not name or not cls:
-
-        flash(
-            'Vui lòng nhập họ tên và lớp.',
-            'error'
-        )
-
-        return redirect(
-            url_for('dashboard')
-        )
+    if not name or not class_name:
+        flash('Vui lòng nhập họ tên và lớp.', 'error')
+        return redirect(url_for('dashboard'))
 
     con = db()
 
     try:
-
         con.execute(
             '''
-            INSERT INTO students(
-                code,
-                name,
-                class_name
-            )
-            VALUES(?,?,?)
+            INSERT INTO students(code, name, class_name)
+            VALUES (?, ?, ?)
             ''',
-            (
-                code,
-                name,
-                cls
-            )
+            (code, name, class_name)
         )
-
         con.commit()
+        flash('Đã thêm học sinh.', 'success')
 
-        flash(
-            'Đã thêm học sinh.',
-            'success'
-        )
-
-    except (
-        sqlite3.IntegrityError,
-        UniqueViolation
-    ):
-
+    except (sqlite3.IntegrityError, UniqueViolation):
         con.rollback()
+        flash('Mã học sinh đã tồn tại.', 'error')
 
-        flash(
-            'Mã học sinh đã tồn tại.',
-            'error'
-        )
+    finally:
+        con.close()
 
-    con.close()
-
-    return redirect(
-        url_for('dashboard')
-    )
+    return redirect(url_for('dashboard'))
 
 
 # =========================================================
 # KHÓA / MỞ KHÓA HỌC SINH
 # =========================================================
 
-@app.route(
-    '/teacher/students/<int:sid>/toggle'
-)
+@app.route('/teacher/students/<int:sid>/toggle')
 @teacher_required
 def toggle_student(sid):
-
     con = db()
 
-    con.execute(
-        '''
-        UPDATE students
-        SET active=1-active
-        WHERE id=?
-        ''',
-        (sid,)
-    )
+    try:
+        con.execute(
+            'UPDATE students SET active=1-active WHERE id=?',
+            (sid,)
+        )
+        con.commit()
+    finally:
+        con.close()
 
-    con.commit()
-    con.close()
-
-    return redirect(
-        url_for('dashboard')
-    )
+    return redirect(url_for('dashboard'))
 
 
 # =========================================================
 # NHẬP NHIỀU FILE LATEX
 # =========================================================
 
-@app.route(
-    '/teacher/questions/import-tex',
-    methods=['POST']
-)
+@app.route('/teacher/questions/import-tex', methods=['POST'])
 @teacher_required
 def import_tex_questions():
-
-    # -----------------------------------------------------
-    # LẤY NHIỀU FILE
-    # -----------------------------------------------------
-
-    uploads = request.files.getlist(
-        'tex_file'
-    )
-
-    topic_id = request.form.get(
-        'topic_id',
-        ''
-    ).strip()
-
-    difficulty = request.form.get(
-        'difficulty',
-        'Thông hiểu'
-    ).strip()
-
-    # -----------------------------------------------------
-    # KIỂM TRA FILE
-    # -----------------------------------------------------
+    uploads = request.files.getlist('tex_file')
+    topic_id = request.form.get('topic_id', '').strip()
+    difficulty = request.form.get('difficulty', 'Thông hiểu').strip()
 
     valid_uploads = [
-        upload
-        for upload in uploads
-        if upload
-        and upload.filename
+        upload for upload in uploads
+        if upload and upload.filename
         and upload.filename.lower().endswith('.tex')
     ]
 
     if not valid_uploads:
-
-        flash(
-            'Vui lòng chọn ít nhất một file có phần mở rộng .tex.',
-            'error'
-        )
-
-        return redirect(
-            url_for('dashboard')
-        )
-
-    # -----------------------------------------------------
-    # KIỂM TRA CHUYÊN ĐỀ
-    # -----------------------------------------------------
+        flash('Vui lòng chọn ít nhất một file .tex.', 'error')
+        return redirect(url_for('dashboard'))
 
     con = db()
 
-    topic = con.execute(
-        '''
-        SELECT id
-        FROM topics
-        WHERE id=?
-        ''',
-        (topic_id,)
-    ).fetchone()
-
-    if not topic:
-
-        con.close()
-
-        flash(
-            'Vui lòng chọn chuyên đề hợp lệ.',
-            'error'
-        )
-
-        return redirect(
-            url_for('dashboard')
-        )
-
-    # -----------------------------------------------------
-    # BIẾN THỐNG KÊ
-    # -----------------------------------------------------
-
-    total_files = len(valid_uploads)
-
-    success_files = 0
-    total_questions = 0
-
-    file_errors = []
-    question_errors = []
-
-    # -----------------------------------------------------
-    # XỬ LÝ TỪNG FILE
-    # -----------------------------------------------------
-
     try:
+        topic = con.execute(
+            'SELECT id FROM topics WHERE id=?',
+            (topic_id,)
+        ).fetchone()
+
+        if not topic:
+            flash('Vui lòng chọn chuyên đề hợp lệ.', 'error')
+            return redirect(url_for('dashboard'))
+
+        total_files = len(valid_uploads)
+        success_files = 0
+        total_questions = 0
+        file_errors = []
+        question_errors = []
 
         for upload in valid_uploads:
-
             filename = upload.filename.strip()
 
-            # ---------------------------------------------
-            # ĐỌC FILE
-            # ---------------------------------------------
-
             try:
-
-                raw = upload.read().decode(
-                    'utf-8-sig'
-                )
-
+                raw = upload.read().decode('utf-8-sig')
             except UnicodeDecodeError:
-
-                file_errors.append(
-                    f'{filename}: không đọc được UTF-8.'
-                )
-
+                file_errors.append(f'{filename}: không đọc được UTF-8.')
                 continue
-
-            # ---------------------------------------------
-            # PARSE LATEX
-            # ---------------------------------------------
 
             try:
-
-                questions, errors = parse_ex_test(
-                    raw
-                )
-
-            except Exception as exc:
-
-                app.logger.exception(
-                    'Lỗi parse file %s',
-                    filename
-                )
-
-                file_errors.append(
-                    f'{filename}: lỗi khi đọc cú pháp LaTeX.'
-                )
-
+                parsed_questions, errors = parse_ex_test(raw)
+            except Exception:
+                app.logger.exception('Lỗi parse file %s', filename)
+                file_errors.append(f'{filename}: lỗi cú pháp LaTeX.')
                 continue
 
-            # ---------------------------------------------
-            # FILE KHÔNG CÓ CÂU HỎI
-            # ---------------------------------------------
-
-            if not questions:
-
-                detail = ''
-
-                if errors:
-                    detail = ' ' + ' '.join(
-                        errors[:2]
-                    )
-
-                file_errors.append(
-                    f'{filename}: không tìm thấy câu hỏi.{detail}'
-                )
-
+            if not parsed_questions:
+                file_errors.append(f'{filename}: không tìm thấy câu hỏi.')
                 continue
-
-            # ---------------------------------------------
-            # GHI CÂU HỎI VÀO DATABASE
-            # ---------------------------------------------
 
             file_inserted = 0
 
-            for q in questions:
-
+            for question in parsed_questions:
                 try:
-
                     con.execute(
                         '''
                         INSERT INTO questions(
-                            topic_id,
-                            question,
-                            option_a,
-                            option_b,
-                            option_c,
-                            option_d,
-                            answer,
-                            explanation,
-                            difficulty
+                            topic_id, question,
+                            option_a, option_b, option_c, option_d,
+                            answer, explanation, difficulty
                         )
-                        VALUES(?,?,?,?,?,?,?,?,?)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                         ''',
                         (
                             topic_id,
-                            q['question'],
-                            q['option_a'],
-                            q['option_b'],
-                            q['option_c'],
-                            q['option_d'],
-                            q['answer'],
-                            q['explanation'],
+                            question['question'],
+                            question['option_a'],
+                            question['option_b'],
+                            question['option_c'],
+                            question['option_d'],
+                            question['answer'],
+                            question['explanation'],
                             difficulty
                         )
                     )
@@ -1303,203 +1003,102 @@ def import_tex_questions():
                     file_inserted += 1
                     total_questions += 1
 
-                except Exception as exc:
-
+                except Exception:
                     app.logger.exception(
                         'Lỗi thêm câu hỏi từ file %s',
                         filename
                     )
-
                     question_errors.append(
-                        f'{filename}: {str(exc)}'
+                        f'{filename}: không thể thêm một câu hỏi.'
                     )
 
-            # ---------------------------------------------
-            # FILE CÓ ÍT NHẤT 1 CÂU ĐƯỢC NHẬP
-            # ---------------------------------------------
-
-            if file_inserted > 0:
-
+            if file_inserted:
                 success_files += 1
 
-            # ---------------------------------------------
-            # THÔNG BÁO LỖI PARSER
-            # ---------------------------------------------
-
             if errors:
-
                 for error in errors[:5]:
-
-                    question_errors.append(
-                        f'{filename}: {error}'
-                    )
-
-        # -------------------------------------------------
-        # COMMIT TOÀN BỘ
-        # -------------------------------------------------
+                    question_errors.append(f'{filename}: {error}')
 
         con.commit()
 
     except Exception:
-
-        # Nếu có lỗi hệ thống bất ngờ:
-        # không để dữ liệu nhập dở dang.
         con.rollback()
+        app.logger.exception('Lỗi khi nhập nhiều file LaTeX')
+        flash('Có lỗi hệ thống khi nhập file. Hãy kiểm tra Render Logs.', 'error')
+        return redirect(url_for('dashboard'))
 
-        app.logger.exception(
-            'Lỗi khi nhập nhiều file .tex'
-        )
-
+    finally:
         con.close()
 
-        flash(
-            'Có lỗi hệ thống khi nhập file. '
-            'Dữ liệu nhập trong lần này đã được hoàn tác.',
-            'error'
-        )
-
-        return redirect(
-            url_for('dashboard')
-        )
-
-    con.close()
-
-    # =====================================================
-    # TẠO THÔNG BÁO KẾT QUẢ
-    # =====================================================
-
-    if total_questions > 0:
-
+    if total_questions:
         message = (
             f'Đã nhập {total_questions} câu hỏi '
             f'từ {success_files}/{total_files} file .tex.'
         )
 
         if file_errors:
-
-            message += (
-                f' Có {len(file_errors)} file lỗi.'
-            )
-
+            message += f' Có {len(file_errors)} file lỗi.'
         if question_errors:
+            message += f' Có {len(question_errors)} cảnh báo.'
 
-            message += (
-                f' Có {len(question_errors)} cảnh báo/câu chưa nhập.'
-            )
-
-        flash(
-            message,
-            'success'
-        )
-
+        flash(message, 'success')
     else:
-
-        message = (
-            f'Không nhập được câu hỏi nào '
-            f'từ {total_files} file .tex.'
-        )
-
-        flash(
-            message,
-            'error'
-        )
-
-    # -----------------------------------------------------
-    # GHI LOG CHI TIẾT RA SERVER LOG
-    # Không hiển thị quá dài trên giao diện.
-    # -----------------------------------------------------
+        flash('Không nhập được câu hỏi nào. Hãy kiểm tra cú pháp file .tex.', 'error')
 
     if file_errors:
-
-        app.logger.warning(
-            'Lỗi file LaTeX: %s',
-            ' | '.join(file_errors)
-        )
+        app.logger.warning('Lỗi file LaTeX: %s', ' | '.join(file_errors))
 
     if question_errors:
+        app.logger.warning('Cảnh báo câu hỏi LaTeX: %s', ' | '.join(question_errors))
 
-        app.logger.warning(
-            'Lỗi câu hỏi LaTeX: %s',
-            ' | '.join(question_errors)
-        )
-
-    return redirect(
-        url_for('dashboard')
-    )
+    return redirect(url_for('dashboard'))
 
 
 # =========================================================
 # THÊM CÂU HỎI THỦ CÔNG
 # =========================================================
 
-@app.route(
-    '/teacher/questions/add',
-    methods=['POST']
-)
+@app.route('/teacher/questions/add', methods=['POST'])
 @teacher_required
 def add_question():
-
-    data = [
-        request.form.get(
-            k,
-            ''
-        ).strip()
-
-        for k in [
-            'topic_id',
-            'question',
-            'option_a',
-            'option_b',
-            'option_c',
-            'option_d',
-            'answer',
-            'explanation',
-            'difficulty'
-        ]
+    keys = [
+        'topic_id', 'question',
+        'option_a', 'option_b', 'option_c', 'option_d',
+        'answer', 'explanation', 'difficulty'
     ]
 
+    data = [request.form.get(key, '').strip() for key in keys]
+
     if not all(data[:7]):
-
-        flash(
-            'Thiếu dữ liệu câu hỏi.',
-            'error'
-        )
-
-        return redirect(
-            url_for('dashboard')
-        )
+        flash('Thiếu dữ liệu câu hỏi.', 'error')
+        return redirect(url_for('dashboard'))
 
     con = db()
 
-    con.execute(
-        '''
-        INSERT INTO questions(
-            topic_id,
-            question,
-            option_a,
-            option_b,
-            option_c,
-            option_d,
-            answer,
-            explanation,
-            difficulty
+    try:
+        con.execute(
+            '''
+            INSERT INTO questions(
+                topic_id, question,
+                option_a, option_b, option_c, option_d,
+                answer, explanation, difficulty
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ''',
+            data
         )
-        VALUES(?,?,?,?,?,?,?,?,?)
-        ''',
-        data
-    )
+        con.commit()
+        flash('Đã thêm câu hỏi.', 'success')
 
-    con.commit()
-    con.close()
+    except Exception:
+        con.rollback()
+        app.logger.exception('Lỗi thêm câu hỏi thủ công')
+        flash('Không thể thêm câu hỏi. Hãy kiểm tra dữ liệu nhập.', 'error')
 
-    flash(
-        'Đã thêm câu hỏi.',
-        'success'
-    )
+    finally:
+        con.close()
 
-    return redirect(
-        url_for('dashboard')
-    )
+    return redirect(url_for('dashboard'))
 
 
 # =========================================================
@@ -1508,35 +1107,18 @@ def add_question():
 
 @app.route('/teacher/logout')
 def teacher_logout():
-
-    session.pop(
-        'teacher',
-        None
-    )
-
-    return redirect(
-        url_for('teacher_login')
-    )
+    session.pop('teacher', None)
+    return redirect(url_for('teacher_login'))
 
 
 # =========================================================
 # KHỞI TẠO DATABASE
 # =========================================================
-#
-# Quan trọng với Gunicorn trên Render:
-# init_db() phải được chạy ngay khi app được import.
-# =========================================================
 
 try:
-
     init_db()
-
 except Exception:
-
-    app.logger.exception(
-        'Database initialization failed'
-    )
-
+    app.logger.exception('Database initialization failed')
     if os.environ.get('RENDER'):
         raise
 
@@ -1546,14 +1128,8 @@ except Exception:
 # =========================================================
 
 if __name__ == '__main__':
-
     app.run(
         host='0.0.0.0',
-        port=int(
-            os.environ.get(
-                'PORT',
-                '5000'
-            )
-        ),
+        port=int(os.environ.get('PORT', '5000')),
         debug=False
     )
