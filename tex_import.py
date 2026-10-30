@@ -18,7 +18,6 @@ def extract_braced_content(text, start):
         char = text[i]
 
         if char == '\\':
-            # Bỏ qua ký tự được escape, ví dụ \{ hoặc \}
             i += 2
             continue
 
@@ -39,7 +38,7 @@ def extract_braced_content(text, start):
 def find_command_groups(text, command):
     """
     Tìm các nhóm ngoặc nhọn ngay sau một lệnh LaTeX.
-    Trả về danh sách:
+    Trả về:
         (nội_dung, vị_trí_bắt_đầu, vị_trí_kết_thúc)
     """
     results = []
@@ -105,30 +104,85 @@ def strip_tex_comments(text):
     return '\n'.join(cleaned)
 
 
-def convert_tikz_to_html(text):
+def remove_center_environment(text):
     """
-    Chuyển môi trường TikZ:
+    Xóa môi trường center khỏi nội dung.
 
-        \\begin{tikzpicture}
+    TikZJax không hỗ trợ môi trường LaTeX center.
+    Việc căn giữa sẽ được thực hiện bằng CSS.
+
+    Xử lý cả hai dạng:
+
+        \\begin{center}
         ...
-        \\end{tikzpicture}
+        \\end{center}
 
-    thành:
-
-        <div class="tikz-wrapper">
-            <script type="text/tikz">
-            ...
-            </script>
-        </div>
-
-    Mục đích:
-    - MathJax không xử lý tikzpicture như LaTeX.
-    - TikZJax nhận diện trực tiếp script type="text/tikz".
-    - Hỗ trợ TikZ nằm trong câu hỏi hoặc phương án.
+    và có khoảng trắng trong tên môi trường.
     """
 
     if not text:
         return text
+
+    text = re.sub(
+        r'\\begin\s*\{\s*center\s*\}',
+        '',
+        text,
+        flags=re.IGNORECASE
+    )
+
+    text = re.sub(
+        r'\\end\s*\{\s*center\s*\}',
+        '',
+        text,
+        flags=re.IGNORECASE
+    )
+
+    return text
+
+
+def convert_tikz_to_html(text):
+    """
+    Chuyển môi trường TikZ thành:
+
+        <div class="tikz-wrapper">
+            <script type="text/tikz">
+                ...
+            </script>
+        </div>
+
+    TikZJax sẽ xử lý script này.
+
+    LƯU Ý:
+    Môi trường center được xóa trước khi đưa TikZ
+    vào script để tránh lỗi:
+
+        Unknown environment 'center'
+    """
+
+    if not text:
+        return text
+
+    # ---------------------------------------------------------
+    # Quan trọng:
+    # XÓA center trước khi tìm tikzpicture.
+    #
+    # Trường hợp thường gặp:
+    #
+    # \begin{center}
+    # \begin{tikzpicture}
+    # ...
+    # \end{tikzpicture}
+    # \end{center}
+    #
+    # Nếu chỉ xóa center bên trong tikzpicture
+    # thì vẫn còn center bên ngoài.
+    # ---------------------------------------------------------
+
+    text = remove_center_environment(text)
+
+    # ---------------------------------------------------------
+    # Tìm tikzpicture
+    # ---------------------------------------------------------
 
     pattern = re.compile(
         r'\\begin\s*\{\s*tikzpicture\s*\}'
@@ -138,22 +192,12 @@ def convert_tikz_to_html(text):
     )
 
     def replace_tikz(match):
+
         tikz_content = match.group(1)
 
-        # Bỏ khoảng trắng thừa đầu/cuối,
-        # nhưng giữ nguyên nội dung TikZ.
-        tikz_content = tikz_content.strip()
-
-        # Bỏ môi trường center nếu có.
-        tikz_content = re.sub(
-            r'\\begin\s*\{\s*center\s*\}',
-            '',
-            tikz_content
-        )
-
-        tikz_content = re.sub(
-            r'\\end\s*\{\s*center\s*\}',
-            '',
+        # Xóa center một lần nữa để đảm bảo
+        # không còn center lọt vào TikZ.
+        tikz_content = remove_center_environment(
             tikz_content
         )
 
@@ -162,9 +206,11 @@ def convert_tikz_to_html(text):
         return (
             '<div class="tikz-wrapper">'
             '<script type="text/tikz">'
-            '\\begin{tikzpicture}'
+            '\n\\begin{tikzpicture}'
+            '\n'
             + tikz_content +
-            '\\end{tikzpicture}'
+            '\n\\end{tikzpicture}'
+            '\n'
             '</script>'
             '</div>'
         )
@@ -178,8 +224,6 @@ def convert_tikz_to_html(text):
 def normalize_math(text):
     """
     Chuẩn hóa nhẹ nội dung toán học.
-
-    Không thay đổi cấu trúc câu hỏi.
     """
 
     if not text:
@@ -223,14 +267,9 @@ def normalize_answer_marker(text):
 
 def parse_choice_options(content):
     """
-    Phân tích nội dung trong:
+    Phân tích:
 
         \\choice{...}{...}{...}{...}
-
-    Trả về:
-        bốn phương án
-        ký hiệu đáp án đúng
-        lỗi nếu có
     """
 
     options = []
@@ -309,16 +348,18 @@ def prepare_content(text):
     """
     Chuẩn hóa nội dung trước khi lưu database.
 
-    Thứ tự rất quan trọng:
-    1. Chuẩn hóa xuống dòng.
-    2. Chuẩn hóa toán học.
-    3. Chuyển TikZ thành HTML script để TikZJax xử lý.
+    Thứ tự:
+    1. Chuẩn hóa LaTeX.
+    2. Xóa môi trường center.
+    3. Chuyển tikzpicture thành HTML cho TikZJax.
     """
 
     if not text:
         return ''
 
     text = normalize_math(text)
+
+    text = remove_center_environment(text)
 
     text = convert_tikz_to_html(text)
 
@@ -327,7 +368,7 @@ def prepare_content(text):
 
 def parse_ex_test(raw):
     """
-    Đọc các câu hỏi dạng:
+    Đọc câu hỏi dạng:
 
         \\begin{ex}
         Nội dung câu hỏi
@@ -341,27 +382,19 @@ def parse_ex_test(raw):
     - \\loigiai
     - LaTeX toán học
     - TikZ tikzpicture
-
-    Trả về:
-
-        questions:
-            danh sách dictionary tương thích app.py
-
-        errors:
-            danh sách lỗi đọc được
     """
 
     questions = []
     errors = []
 
     # ---------------------------------------------------------
-    # 1. Xóa comment LaTeX
+    # 1. Xóa comment
     # ---------------------------------------------------------
 
     source = strip_tex_comments(raw)
 
     # ---------------------------------------------------------
-    # 2. Tách từng môi trường ex
+    # 2. Tách môi trường ex
     # ---------------------------------------------------------
 
     pattern = re.compile(
@@ -393,7 +426,7 @@ def parse_ex_test(raw):
         block = match.group(1).strip()
 
         # -----------------------------------------------------
-        # 3.1. Lấy lời giải nếu có
+        # Lời giải
         # -----------------------------------------------------
 
         explanations = find_command_groups(
@@ -408,7 +441,7 @@ def parse_ex_test(raw):
         )
 
         # -----------------------------------------------------
-        # 3.2. Tìm lệnh choice
+        # Tìm choice
         # -----------------------------------------------------
 
         choice_match = re.search(
@@ -427,15 +460,12 @@ def parse_ex_test(raw):
             continue
 
         # -----------------------------------------------------
-        # 3.3. Nội dung câu hỏi
+        # Nội dung câu hỏi
         # -----------------------------------------------------
 
         question_text = block[
             :choice_match.start()
         ].strip()
-
-        # Bỏ các lệnh chấm điểm hoặc khoảng cách
-        # thường gặp ở đầu câu.
 
         question_text = re.sub(
             r'^(?:\[[^\]]*\]\s*)+',
@@ -444,14 +474,12 @@ def parse_ex_test(raw):
         )
 
         # -----------------------------------------------------
-        # 3.4. Nội dung các phương án
+        # Nội dung phương án
         # -----------------------------------------------------
 
         options_content = block[
             choice_match.end():
         ]
-
-        # Chỉ xét phương án trước lời giải.
 
         if explanations:
 
@@ -465,7 +493,7 @@ def parse_ex_test(raw):
             ]
 
         # -----------------------------------------------------
-        # 3.5. Phân tích 4 phương án
+        # Phân tích phương án
         # -----------------------------------------------------
 
         options, answer, error = parse_choice_options(
@@ -481,7 +509,7 @@ def parse_ex_test(raw):
             continue
 
         # -----------------------------------------------------
-        # 3.6. Chuẩn hóa nội dung
+        # Chuẩn hóa
         # -----------------------------------------------------
 
         question_text = prepare_content(
@@ -498,7 +526,7 @@ def parse_ex_test(raw):
         ]
 
         # -----------------------------------------------------
-        # 3.7. Kiểm tra câu hỏi rỗng
+        # Kiểm tra rỗng
         # -----------------------------------------------------
 
         if not question_text:
@@ -510,7 +538,7 @@ def parse_ex_test(raw):
             continue
 
         # -----------------------------------------------------
-        # 3.8. Lưu câu hỏi
+        # Lưu
         # -----------------------------------------------------
 
         questions.append({
