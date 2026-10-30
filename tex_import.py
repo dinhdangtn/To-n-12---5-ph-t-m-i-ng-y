@@ -105,58 +105,74 @@ def strip_tex_comments(text):
     return '\n'.join(cleaned)
 
 
-def normalize_tikz(text):
+def convert_tikz_to_html(text):
     """
-    Chuẩn hóa nhẹ môi trường TikZ.
-
-    Mục tiêu:
-    - Giữ nguyên toàn bộ nội dung tikzpicture.
-    - Không để môi trường center bao quanh TikZ.
-    - Không thay đổi các lệnh TikZ bên trong.
-    - Không chuyển TikZ thành HTML tại bước import.
-
-    Ví dụ:
-
-        \\begin{center}
-        \\begin{tikzpicture}
-        ...
-        \\end{tikzpicture}
-        \\end{center}
-
-    sẽ thành:
+    Chuyển môi trường TikZ:
 
         \\begin{tikzpicture}
         ...
         \\end{tikzpicture}
 
-    Các phần nội dung khác được giữ nguyên.
+    thành:
+
+        <div class="tikz-wrapper">
+            <script type="text/tikz">
+            ...
+            </script>
+        </div>
+
+    Mục đích:
+    - MathJax không xử lý tikzpicture như LaTeX.
+    - TikZJax nhận diện trực tiếp script type="text/tikz".
+    - Hỗ trợ TikZ nằm trong câu hỏi hoặc phương án.
     """
 
     if not text:
         return text
 
-    # Chỉ xử lý khi thực sự có tikzpicture.
-    if (
-        '\\begin{tikzpicture}' not in text
-        or '\\end{tikzpicture}' not in text
-    ):
-        return text
-
-    # Xóa center mở/đóng.
-    # Không đụng vào nội dung bên trong tikzpicture.
-    text = re.sub(
-        r'\\begin\s*\{\s*center\s*\}',
-        '',
-        text
+    pattern = re.compile(
+        r'\\begin\s*\{\s*tikzpicture\s*\}'
+        r'(.*?)'
+        r'\\end\s*\{\s*tikzpicture\s*\}',
+        re.DOTALL
     )
 
-    text = re.sub(
-        r'\\end\s*\{\s*center\s*\}',
-        '',
+    def replace_tikz(match):
+        tikz_content = match.group(1)
+
+        # Bỏ khoảng trắng thừa đầu/cuối,
+        # nhưng giữ nguyên nội dung TikZ.
+        tikz_content = tikz_content.strip()
+
+        # Bỏ môi trường center nếu có.
+        tikz_content = re.sub(
+            r'\\begin\s*\{\s*center\s*\}',
+            '',
+            tikz_content
+        )
+
+        tikz_content = re.sub(
+            r'\\end\s*\{\s*center\s*\}',
+            '',
+            tikz_content
+        )
+
+        tikz_content = tikz_content.strip()
+
+        return (
+            '<div class="tikz-wrapper">'
+            '<script type="text/tikz">'
+            '\\begin{tikzpicture}'
+            + tikz_content +
+            '\\end{tikzpicture}'
+            '</script>'
+            '</div>'
+        )
+
+    return pattern.sub(
+        replace_tikz,
         text
     )
-
-    return text.strip()
 
 
 def normalize_math(text):
@@ -164,7 +180,6 @@ def normalize_math(text):
     Chuẩn hóa nhẹ nội dung toán học.
 
     Không thay đổi cấu trúc câu hỏi.
-    TikZ được giữ nguyên.
     """
 
     if not text:
@@ -290,6 +305,26 @@ def parse_choice_options(content):
     )
 
 
+def prepare_content(text):
+    """
+    Chuẩn hóa nội dung trước khi lưu database.
+
+    Thứ tự rất quan trọng:
+    1. Chuẩn hóa xuống dòng.
+    2. Chuẩn hóa toán học.
+    3. Chuyển TikZ thành HTML script để TikZJax xử lý.
+    """
+
+    if not text:
+        return ''
+
+    text = normalize_math(text)
+
+    text = convert_tikz_to_html(text)
+
+    return text.strip()
+
+
 def parse_ex_test(raw):
     """
     Đọc các câu hỏi dạng:
@@ -300,11 +335,12 @@ def parse_ex_test(raw):
         \\loigiai{...}
         \\end{ex}
 
-    Hỗ trợ giữ nguyên môi trường TikZ:
-
-        \\begin{tikzpicture}
-        ...
-        \\end{tikzpicture}
+    Hỗ trợ:
+    - \\choice
+    - \\True
+    - \\loigiai
+    - LaTeX toán học
+    - TikZ tikzpicture
 
     Trả về:
 
@@ -357,7 +393,7 @@ def parse_ex_test(raw):
         block = match.group(1).strip()
 
         # -----------------------------------------------------
-        # Lấy lời giải nếu có
+        # 3.1. Lấy lời giải nếu có
         # -----------------------------------------------------
 
         explanations = find_command_groups(
@@ -372,7 +408,7 @@ def parse_ex_test(raw):
         )
 
         # -----------------------------------------------------
-        # Tìm lệnh choice
+        # 3.2. Tìm lệnh choice
         # -----------------------------------------------------
 
         choice_match = re.search(
@@ -391,7 +427,7 @@ def parse_ex_test(raw):
             continue
 
         # -----------------------------------------------------
-        # Nội dung câu hỏi
+        # 3.3. Nội dung câu hỏi
         # -----------------------------------------------------
 
         question_text = block[
@@ -408,15 +444,7 @@ def parse_ex_test(raw):
         )
 
         # -----------------------------------------------------
-        # Bảo toàn TikZ
-        # -----------------------------------------------------
-
-        question_text = normalize_tikz(
-            question_text
-        )
-
-        # -----------------------------------------------------
-        # Nội dung các phương án
+        # 3.4. Nội dung các phương án
         # -----------------------------------------------------
 
         options_content = block[
@@ -437,7 +465,7 @@ def parse_ex_test(raw):
             ]
 
         # -----------------------------------------------------
-        # Phân tích 4 phương án
+        # 3.5. Phân tích 4 phương án
         # -----------------------------------------------------
 
         options, answer, error = parse_choice_options(
@@ -453,33 +481,24 @@ def parse_ex_test(raw):
             continue
 
         # -----------------------------------------------------
-        # Chuẩn hóa nội dung
+        # 3.6. Chuẩn hóa nội dung
         # -----------------------------------------------------
 
-        question_text = normalize_math(
+        question_text = prepare_content(
             question_text
         )
 
-        explanation = normalize_math(
+        explanation = prepare_content(
             explanation
         )
 
-        # -----------------------------------------------------
-        # Bảo toàn TikZ trong từng phương án
-        # -----------------------------------------------------
-
         options = [
-            normalize_tikz(option)
-            for option in options
-        ]
-
-        options = [
-            normalize_math(option)
+            prepare_content(option)
             for option in options
         ]
 
         # -----------------------------------------------------
-        # Kiểm tra câu hỏi rỗng
+        # 3.7. Kiểm tra câu hỏi rỗng
         # -----------------------------------------------------
 
         if not question_text:
@@ -491,7 +510,7 @@ def parse_ex_test(raw):
             continue
 
         # -----------------------------------------------------
-        # Lưu câu hỏi
+        # 3.8. Lưu câu hỏi
         # -----------------------------------------------------
 
         questions.append({
