@@ -1,4 +1,3 @@
-
 {% extends 'base.html' %}
 
 {% block content %}
@@ -11,78 +10,406 @@
 </div>
 
 <form method="post" action="/submit">
+
   {% for q in questions %}
   <article class="question">
+
     <div class="qnum">CÂU {{ loop.index }}</div>
 
-    <div class="qtext tikz-content">{{ q.question|safe }}</div>
-
-    <div class="options">
-      {% for letter, text in [('A', q.option_a), ('B', q.option_b), ('C', q.option_c), ('D', q.option_d)] %}
-      <label>
-        <input type="radio" name="q_{{ q.id }}" value="{{ letter }}">
-        <span>
-          <b>{{ letter }}</b>
-          <span class="option-content">{{ text|safe }}</span>
-        </span>
-      </label>
-      {% endfor %}
+    <!-- NỘI DUNG CÂU HỎI -->
+    <div class="qtext tikz-content">
+      {{ q.question|safe }}
     </div>
 
-    <input type="hidden" name="qid" value="{{ q.id }}">
+    <!-- PHƯƠNG ÁN -->
+    <div class="options">
+
+      {% for letter, text in [
+        ('A', q.option_a),
+        ('B', q.option_b),
+        ('C', q.option_c),
+        ('D', q.option_d)
+      ] %}
+
+      <label>
+        <input
+          type="radio"
+          name="q_{{ q.id }}"
+          value="{{ letter }}"
+        >
+
+        <span class="option-text">
+          <b>{{ letter }}</b>
+          <span class="tikz-option-content">{{ text|safe }}</span>
+        </span>
+      </label>
+
+      {% endfor %}
+
+    </div>
+
+    <input
+      type="hidden"
+      name="qid"
+      value="{{ q.id }}"
+    >
+
   </article>
   {% endfor %}
 
-  <button class="submit" type="submit">Nộp bài &amp; xem kết quả</button>
+  <button class="submit" type="submit">
+    Nộp bài &amp; xem kết quả
+  </button>
+
 </form>
 
+
+<style>
+/* ================================
+   TIKZ
+================================ */
+
+.tikz-content {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.tikz-option-content {
+  display: inline;
+}
+
+.tikz-wrapper {
+  width: 100%;
+  margin: 16px 0;
+  text-align: center;
+  overflow-x: auto;
+}
+
+.tikz-wrapper svg {
+  max-width: 100%;
+  height: auto;
+}
+
+
+/* ================================
+   PHƯƠNG ÁN
+================================ */
+
+.option-text {
+  display: inline;
+}
+
+.option-text > b {
+  margin-right: 6px;
+}
+</style>
+
+
 <script>
-document.addEventListener("DOMContentLoaded", async function () {
-  // Yêu cầu MathJax hiển thị các công thức LaTeX.
-  if (window.MathJax && window.MathJax.typesetPromise) {
-    try {
-      await window.MathJax.typesetPromise();
-    } catch (error) {
-      console.error("Lỗi hiển thị MathJax:", error);
+/*
+ * ============================================================
+ * CHUYỂN MÃ TIKZ THÀNH SCRIPT CHO TIKZJAX
+ * ============================================================
+ *
+ * Database đang lưu:
+ *
+ * \begin{tikzpicture}
+ * ...
+ * \end{tikzpicture}
+ *
+ * TikZJax cần:
+ *
+ * <script type="text/tikz">
+ * \begin{tikzpicture}
+ * ...
+ * \end{tikzpicture}
+ * </script>
+ *
+ * Vì vậy ta chuyển đổi ngay trên trình duyệt.
+ */
+
+
+/* ------------------------------------------------------------
+   Tìm và chuyển TikZ trong một phần tử
+------------------------------------------------------------ */
+
+function convertTikzInElement(element) {
+
+  const walker = document.createTreeWalker(
+    element,
+    NodeFilter.SHOW_TEXT,
+    null,
+    false
+  );
+
+  const textNodes = [];
+
+  while (walker.nextNode()) {
+    const node = walker.currentNode;
+
+    if (
+      node.nodeValue &&
+      node.nodeValue.includes("\\begin{tikzpicture}")
+    ) {
+      textNodes.push(node);
     }
   }
 
-  // Chuẩn hóa môi trường center chỉ khi nó bọc hình TikZ.
-  // Không thay đổi các môi trường center không liên quan đến TikZ.
-  document.querySelectorAll(".tikz-content, .option-content").forEach(function (element) {
-    const walker = document.createTreeWalker(
-      element,
-      NodeFilter.SHOW_TEXT,
-      null
+
+  textNodes.forEach(function(node) {
+
+    const text = node.nodeValue;
+
+    const startToken = "\\begin{tikzpicture}";
+    const endToken = "\\end{tikzpicture}";
+
+    let start = text.indexOf(startToken);
+
+    if (start === -1) {
+      return;
+    }
+
+
+    /*
+     * Có thể TikZ nằm trong:
+     *
+     * \begin{center}
+     * \begin{tikzpicture}
+     * ...
+     * \end{tikzpicture}
+     * \end{center}
+     *
+     * Ta bỏ center nhưng giữ nguyên TikZ.
+     */
+
+    let tikzEnd = text.indexOf(
+      endToken,
+      start
     );
 
-    const textNodes = [];
-    while (walker.nextNode()) {
-      textNodes.push(walker.currentNode);
+    if (tikzEnd === -1) {
+      console.warn(
+        "Phát hiện \\begin{tikzpicture} nhưng không tìm thấy \\end{tikzpicture}"
+      );
+
+      return;
     }
 
-    textNodes.forEach(function (node) {
-      const text = node.nodeValue || "";
+    tikzEnd += endToken.length;
 
-      if (
-        text.includes("\\begin{tikzpicture}") &&
-        text.includes("\\end{tikzpicture}")
-      ) {
-        node.nodeValue = text
-          .replace(/\\begin\{center\}/g, "")
-          .replace(/\\end\{center\}/g, "");
-      }
-    });
+
+    /*
+     * Phần trước hình.
+     */
+
+    const before = text.substring(
+      0,
+      start
+    );
+
+
+    /*
+     * Nội dung TikZ.
+     */
+
+    let tikzCode = text.substring(
+      start,
+      tikzEnd
+    );
+
+
+    /*
+     * Phần sau hình.
+     */
+
+    const after = text.substring(
+      tikzEnd
+    );
+
+
+    /*
+     * Xóa center nếu nó nằm ngay quanh TikZ.
+     */
+
+    tikzCode = tikzCode
+      .replace(/\\begin\{center\}/g, "")
+      .replace(/\\end\{center\}/g, "");
+
+
+    /*
+     * Tạo fragment để giữ nguyên phần văn bản.
+     */
+
+    const fragment = document.createDocumentFragment();
+
+
+    if (before) {
+      fragment.appendChild(
+        document.createTextNode(before)
+      );
+    }
+
+
+    /*
+     * Tạo đúng dạng mà TikZJax nhận.
+     */
+
+    const tikzScript = document.createElement("script");
+
+    tikzScript.type = "text/tikz";
+
+    tikzScript.textContent = tikzCode;
+
+
+    /*
+     * Bọc hình để dễ căn giữa và responsive.
+     */
+
+    const wrapper = document.createElement("div");
+
+    wrapper.className = "tikz-wrapper";
+
+    wrapper.appendChild(tikzScript);
+
+    fragment.appendChild(wrapper);
+
+
+    if (after) {
+      fragment.appendChild(
+        document.createTextNode(after)
+      );
+    }
+
+
+    /*
+     * Thay text node cũ bằng fragment mới.
+     */
+
+    node.parentNode.replaceChild(
+      fragment,
+      node
+    );
+
   });
 
-  // Nếu TikZJax đã tải, yêu cầu xử lý các hình trên trang.
-  if (window.tikzjax && typeof window.tikzjax.process === "function") {
+}
+
+
+/* ------------------------------------------------------------
+   Xử lý toàn bộ câu hỏi
+------------------------------------------------------------ */
+
+function prepareTikz() {
+
+  document
+    .querySelectorAll(".tikz-content, .tikz-option-content")
+    .forEach(function(element) {
+
+      convertTikzInElement(element);
+
+    });
+
+}
+
+
+/* ------------------------------------------------------------
+   MathJax
+------------------------------------------------------------ */
+
+async function renderMath() {
+
+  if (
+    window.MathJax &&
+    typeof window.MathJax.typesetPromise === "function"
+  ) {
+
     try {
-      window.tikzjax.process();
+
+      await window.MathJax.typesetPromise();
+
     } catch (error) {
-      console.error("Lỗi xử lý TikZJax:", error);
+
+      console.error(
+        "Lỗi MathJax:",
+        error
+      );
+
     }
+
   }
-});
+
+}
+
+
+/* ------------------------------------------------------------
+   TikZJax
+------------------------------------------------------------ */
+
+function renderTikz() {
+
+  if (
+    window.tikzjax &&
+    typeof window.tikzjax.process === "function"
+  ) {
+
+    try {
+
+      window.tikzjax.process();
+
+    } catch (error) {
+
+      console.error(
+        "Lỗi TikZJax:",
+        error
+      );
+
+    }
+
+  } else {
+
+    console.warn(
+      "TikZJax chưa sẵn sàng."
+    );
+
+  }
+
+}
+
+
+/* ------------------------------------------------------------
+   KHỞI ĐỘNG
+------------------------------------------------------------ */
+
+document.addEventListener(
+  "DOMContentLoaded",
+  async function() {
+
+    /*
+     * Bước 1:
+     * Chuyển \begin{tikzpicture} thành
+     * <script type="text/tikz">
+     */
+
+    prepareTikz();
+
+
+    /*
+     * Bước 2:
+     * Hiển thị công thức toán.
+     */
+
+    await renderMath();
+
+
+    /*
+     * Bước 3:
+     * Cho TikZJax xử lý hình.
+     */
+
+    renderTikz();
+
+  }
+);
 </script>
+
 {% endblock %}
