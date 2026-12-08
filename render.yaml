@@ -1,16 +1,17 @@
+
 services:
   - type: web
-    name: toan12-luyen-tap
-    runtime: python
+    name: toan12-luyen-tap-docker
+    runtime: docker
     plan: free
-    buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn wsgi:app --workers 1 --threads 4 --timeout 120
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /health
     envVars:
       - key: DATABASE_URL
         sync: false
       - key: SECRET_KEY
-        generateValue: true
+        sync: false
       - key: TEACHER_PASSWORD
         sync: false
       - key: COOKIE_SECURE
