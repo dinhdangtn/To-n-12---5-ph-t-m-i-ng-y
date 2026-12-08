@@ -40,6 +40,8 @@ RUN echo "========== KIEM TRA LATEX ==========" && \
 
 # Sao chep ma nguon website
 COPY . .
+RUN python test_tex_renderer.py
+
 RUN bash latex_smoke_test.sh
-# Khoi dong website
+
 CMD ["sh", "-c", "gunicorn wsgi:app --bind 0.0.0.0:${PORT:-10000} --workers 1 --threads 4 --timeout 120"]
