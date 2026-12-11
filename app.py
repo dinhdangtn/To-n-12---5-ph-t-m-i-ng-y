@@ -660,91 +660,9 @@ def init_db():
 
         ensure_asset_schema(con)
 
-        # Tạo chuyên đề mặc định nếu chưa có
-        if con.execute('SELECT COUNT(*) AS n FROM topics').fetchone()['n'] == 0:
-            con.executemany(
-                'INSERT INTO topics(name) VALUES (?)',
-                [
-                    ('Hàm số',),
-                    ('Nguyên hàm – Tích phân',),
-                    ('Oxyz',),
-                    ('Xác suất',)
-                ]
-            )
-
-        # Tạo học sinh mẫu nếu chưa có
-        if con.execute('SELECT COUNT(*) AS n FROM students').fetchone()['n'] == 0:
-            con.executemany(
-                '''
-                INSERT INTO students(code, name, class_name)
-                VALUES (?, ?, ?)
-                ''',
-                [
-                    ('T12C3-K7P4X9', 'Nguyễn Văn An', '12C3'),
-                    ('T12C3-M2Q8L1', 'Trần Minh Bình', '12C3'),
-                    ('T12C4-P4A7Z6', 'Lê Hoàng Chi', '12C4')
-                ]
-            )
-
-        # Chỉ tạo câu mẫu nếu ngân hàng hoàn toàn trống.
-        if con.execute('SELECT COUNT(*) AS n FROM questions').fetchone()['n'] == 0:
-            topic_rows = con.execute('SELECT * FROM topics').fetchall()
-            topic_map = {r['name']: r['id'] for r in topic_rows}
-
-            qs = [
-                (
-                    topic_map['Hàm số'],
-                    'Cho hàm số f(x)=x³−3x²+2. Số điểm cực trị của hàm số là?',
-                    '0', '1', '2', '3', 'C',
-                    "f'(x)=3x(x−2), có hai nghiệm phân biệt và đổi dấu qua mỗi nghiệm nên hàm số có 2 điểm cực trị.",
-                    'Nhận biết'
-                ),
-                (
-                    topic_map['Hàm số'],
-                    'Giá trị nhỏ nhất của hàm số f(x)=x²−4x+5 trên R là?',
-                    '0', '1', '2', '4', 'B',
-                    'f(x)=(x−2)²+1 nên giá trị nhỏ nhất là 1.',
-                    'Thông hiểu'
-                ),
-                (
-                    topic_map['Nguyên hàm – Tích phân'],
-                    'Một nguyên hàm của f(x)=2x+3 là?',
-                    'x²+3x+C', '2x²+3x+C', 'x²+3+C', '2x+3x+C',
-                    'A', '∫(2x+3)dx=x²+3x+C.', 'Nhận biết'
-                ),
-                (
-                    topic_map['Nguyên hàm – Tích phân'],
-                    'Tính ∫₀¹ 2x dx bằng?',
-                    '0', '1', '2', '4', 'B',
-                    'Nguyên hàm của 2x là x²; x²|₀¹=1.', 'Nhận biết'
-                ),
-                (
-                    topic_map['Oxyz'],
-                    'Trong không gian Oxyz, mặt phẳng x+2y−z+3=0 có một vectơ pháp tuyến là?',
-                    '(1;2;−1)', '(1;−2;−1)', '(2;1;−1)', '(1;2;1)',
-                    'A', 'Các hệ số của x,y,z tạo thành vectơ pháp tuyến (1;2;−1).',
-                    'Nhận biết'
-                ),
-                (
-                    topic_map['Xác suất'],
-                    'Một hộp có 3 bi đỏ và 2 bi xanh. Lấy ngẫu nhiên 1 bi. Xác suất lấy được bi đỏ là?',
-                    '2/5', '3/5', '1/2', '3/2', 'B',
-                    'Có 3 kết quả đỏ trên tổng 5 viên bi nên xác suất là 3/5.',
-                    'Nhận biết'
-                )
-            ]
-
-            con.executemany(
-                '''
-                INSERT INTO questions(
-                    topic_id, question,
-                    option_a, option_b, option_c, option_d,
-                    answer, explanation, difficulty
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ''',
-                qs
-            )
+        # KHONG TU DONG TAO DU LIEU MAU.
+        # Chu du an se tu tao chuyen de, tai khoan hoc sinh va cau hoi
+        # thong qua giao dien quan tri sau khi reset database.
 
         con.commit()
 
@@ -1281,6 +1199,37 @@ def dashboard():
         total_questions=total_questions,
         questions=questions
     )
+
+
+# =========================================================
+# THEM CHUYEN DE
+# =========================================================
+
+@app.route('/teacher/topics/add', methods=['POST'])
+@teacher_required
+def add_topic():
+    name = request.form.get('name', '').strip()
+
+    if not name:
+        flash('Vui long nhap ten chuyen de.', 'error')
+        return redirect(url_for('dashboard'))
+
+    con = db()
+    try:
+        con.execute('INSERT INTO topics(name) VALUES (?)', (name,))
+        con.commit()
+        flash('Da them chuyen de: ' + name, 'success')
+    except (sqlite3.IntegrityError, UniqueViolation):
+        con.rollback()
+        flash('Ten chuyen de da ton tai.', 'error')
+    except Exception:
+        con.rollback()
+        app.logger.exception('Loi them chuyen de')
+        flash('Khong the them chuyen de. Vui long kiem tra Logs.', 'error')
+    finally:
+        con.close()
+
+    return redirect(url_for('dashboard'))
 
 
 # =========================================================
