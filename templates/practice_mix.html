@@ -1,0 +1,178 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="mix-page">
+  <a class="back-link" href="{{ url_for('student_home') }}">← Trang học tập</a>
+
+  <header class="mix-header">
+    <div class="eyebrow">LUYỆN TẬP NGẪU NHIÊN</div>
+    <h1>Chọn chương để trộn đề</h1>
+    <p>Chọn tùy ý từ <strong>1 đến 6 chương</strong>. Mỗi lượt luôn có <strong>10 câu hỏi</strong>; hệ thống ưu tiên câu chưa làm.</p>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="mix-flashes">
+        {% for category, message in messages %}
+          <div class="mix-flash {{ category }}">{{ message }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <section class="mix-card">
+    <div class="mix-card-icon">🔀</div>
+    <div class="mix-card-kicker">TRỘN TỪ 1 ĐẾN 6 CHƯƠNG</div>
+    <h2>Chọn các chương muốn luyện</h2>
+    <p class="mix-description">
+      Có thể chọn một chương để ôn tập tổng hợp trong chương đó, hoặc chọn nhiều chương để tạo đề kết hợp.
+      Không bắt buộc phải chọn đủ 6 chương.
+    </p>
+
+    <form id="mix-chapters-form" method="post" action="{{ url_for('practice_random') }}" class="mix-form">
+      <input type="hidden" name="mode" value="mix">
+
+      <div class="mix-selection-heading">
+        <strong>Danh sách chương</strong>
+        <span id="mix-chapter-count">Đã chọn 0/6 chương</span>
+      </div>
+
+      <div class="mix-chapter-list">
+        {% for topic in topics %}
+        <label class="mix-chapter-option {% if topic.n|int <= 0 %}is-empty{% endif %}">
+          <input
+            type="checkbox"
+            name="topic_ids"
+            value="{{ topic.id }}"
+            {% if topic.n|int <= 0 %}disabled{% endif %}
+          >
+          <span class="mix-chapter-name">{{ topic.name }}</span>
+          {% if topic.n|int > 0 %}
+            <small>{{ topic.n }} câu</small>
+          {% else %}
+            <small>Chưa có câu hỏi</small>
+          {% endif %}
+        </label>
+        {% else %}
+          <p class="mix-note">Chưa có chương nào. Vui lòng quay lại sau khi giáo viên tạo chương và nhập câu hỏi.</p>
+        {% endfor %}
+      </div>
+
+      <div class="mix-allocation" id="mix-allocation" aria-live="polite">
+        Chọn ít nhất một chương để xem cách phân bổ 10 câu.
+      </div>
+
+      <button id="mix-create-button" type="submit" disabled>Tạo đề 10 câu</button>
+    </form>
+
+    {% if not available_topics %}
+      <p class="mix-note">Hiện chưa có chương nào có câu hỏi để luyện tập.</p>
+    {% endif %}
+  </section>
+
+  <section class="mix-help">
+    <h3>Cách phân bổ câu hỏi</h3>
+    <div class="mix-quota-grid">
+      <div><b>1 chương</b><span>10 câu</span></div>
+      <div><b>2 chương</b><span>5 + 5 câu</span></div>
+      <div><b>3 chương</b><span>4 + 3 + 3 câu</span></div>
+      <div><b>4 chương</b><span>3 + 3 + 2 + 2 câu</span></div>
+      <div><b>5 chương</b><span>2 câu mỗi chương</span></div>
+      <div><b>6 chương</b><span>2 + 2 + 2 + 2 + 1 + 1 câu</span></div>
+    </div>
+    <p class="mix-footnote">
+      Nếu một chương chưa đủ câu theo phân bổ dự kiến, phần thiếu sẽ được chia lại cho các chương còn lại.
+      Tổng số câu trong các chương đã chọn phải đạt ít nhất 10; mỗi chương được chọn cần có ít nhất một câu hỏi.
+    </p>
+  </section>
+</div>
+
+<style>
+.mix-page { max-width: 960px; margin: 0 auto; padding: 8px 0 38px; }
+.back-link { display: inline-block; margin-bottom: 18px; color: #64748b; text-decoration: none; }
+.mix-header { padding: 25px 28px; border-radius: 19px; background: linear-gradient(135deg,#eef7ff,#f8fbff 60%,#effcf5); border: 1px solid rgba(30,100,160,.12); }
+.mix-header h1 { margin: 7px 0; font-size: clamp(25px,4vw,34px); }
+.mix-header p { margin: 0; color: #64748b; line-height: 1.55; }
+.mix-card { margin-top: 18px; padding: 22px; border: 1px solid rgba(100,116,139,.2); border-radius: 16px; background: var(--card,#fff); }
+.mix-card-icon { font-size: 28px; }
+.mix-card-kicker { margin-top: 9px; color: #64748b; letter-spacing: .06em; font-size: 11px; font-weight: 750; }
+.mix-card h2 { margin: 5px 0 7px; font-size: 21px; }
+.mix-description { margin: 0 0 17px; color: #64748b; line-height: 1.55; }
+.mix-form { display: grid; gap: 12px; }
+.mix-selection-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mix-selection-heading span { color: #64748b; font-size: 13px; }
+.mix-chapter-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+.mix-chapter-option { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 11px; cursor: pointer; }
+.mix-chapter-option:has(input:checked) { border-color: #2563eb; background: #eff6ff; }
+.mix-chapter-option input { width: 18px; height: 18px; flex: 0 0 auto; }
+.mix-chapter-name { flex: 1; line-height: 1.4; }
+.mix-chapter-option small { color: #64748b; white-space: nowrap; }
+.mix-chapter-option.is-empty { opacity: .55; cursor: not-allowed; }
+.mix-allocation { padding: 11px 13px; border-radius: 10px; background: #f8fafc; color: #475569; font-size: 13px; line-height: 1.5; }
+.mix-form button { border: 0; border-radius: 10px; padding: 12px 16px; background: #2563eb; color: #fff; font-weight: 700; cursor: pointer; }
+.mix-form button:disabled { cursor: not-allowed; opacity: .45; }
+.mix-help { margin-top: 18px; padding: 18px 20px; border: 1px solid rgba(100,116,139,.2); border-radius: 15px; }
+.mix-help h3 { margin: 0 0 12px; font-size: 16px; }
+.mix-quota-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+.mix-quota-grid div { display: grid; gap: 4px; padding: 10px; border-radius: 9px; background: #f8fafc; font-size: 13px; }
+.mix-quota-grid span { color: #64748b; }
+.mix-note, .mix-footnote { color: #64748b; font-size: 13px; line-height: 1.5; }
+.mix-note { margin: 12px 0 0; }
+.mix-footnote { margin: 12px 0 0; }
+.mix-flashes { display: grid; gap: 8px; margin-top: 15px; }
+.mix-flash { padding: 11px 14px; border: 1px solid #cbd5e1; border-radius: 10px; background: #f8fafc; }
+.mix-flash.error { color: #991b1b; background: #fef2f2; border-color: #fecaca; }
+.mix-flash.success { color: #065f46; background: #ecfdf5; border-color: #a7f3d0; }
+@media(max-width:700px) { .mix-chapter-list { grid-template-columns: 1fr; } .mix-quota-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .mix-header { padding: 21px 18px; } .mix-card { padding: 18px; } }
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const form = document.getElementById('mix-chapters-form');
+  if (!form) return;
+
+  const boxes = Array.from(form.querySelectorAll('input[name="topic_ids"]'));
+  const countLabel = document.getElementById('mix-chapter-count');
+  const allocation = document.getElementById('mix-allocation');
+  const button = document.getElementById('mix-create-button');
+  const maxTopics = 6;
+
+  function allocationFor(count) {
+    if (count < 1) return [];
+    const base = Math.floor(10 / count);
+    const remainder = 10 % count;
+    return Array.from({ length: count }, (_, index) => base + (index < remainder ? 1 : 0));
+  }
+
+  function updateSelection() {
+    const selected = boxes.filter(box => box.checked);
+    const selectedCount = selected.length;
+    countLabel.textContent = 'Đã chọn ' + selectedCount + '/' + maxTopics + ' chương';
+
+    boxes.forEach(box => {
+      box.disabled = !box.checked && selectedCount >= maxTopics;
+    });
+
+    button.disabled = selectedCount < 1 || selectedCount > maxTopics;
+
+    if (selectedCount === 0) {
+      allocation.textContent = 'Chọn ít nhất một chương để xem cách phân bổ 10 câu.';
+    } else {
+      const quotas = allocationFor(selectedCount);
+      allocation.textContent = 'Dự kiến phân bổ: ' + quotas.join(' + ') + ' câu theo thứ tự các chương đã chọn. Nếu chương nào thiếu câu, hệ thống sẽ tự chia lại phần còn thiếu.';
+    }
+  }
+
+  boxes.forEach(box => box.addEventListener('change', updateSelection));
+  updateSelection();
+
+  form.addEventListener('submit', function (event) {
+    const selectedCount = boxes.filter(box => box.checked).length;
+    if (selectedCount < 1 || selectedCount > maxTopics) {
+      event.preventDefault();
+      alert('Vui lòng chọn từ 1 đến 6 chương.');
+    }
+  });
+});
+</script>
+{% endblock %}
