@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="subtopics-page">
+  <a class="back-link" href="{{ url_for('student_home') }}">← Tất cả chuyên đề</a>
+  <header class="subtopics-header">
+    <div class="eyebrow">CHUYÊN ĐỀ</div>
+    <h1>{{ topic.name }}</h1>
+    <p>Chọn một dạng bài để luyện tập. Mỗi lượt gồm đúng 10 câu; mục con cần có ít nhất 10 câu hỏi.</p>
+  </header>
+
+  <section class="subtopics-list">
+    <h2>Các mục con</h2>
+    {% if subtopics %}
+      <div class="subtopic-cards">
+        {% for item in subtopics %}
+        <article class="subtopic-card">
+          <div class="subtopic-card-main">
+            <span class="subtopic-number">{{ '%02d'|format(loop.index) }}</span>
+            <div>
+              <h3>{{ item.name }}</h3>
+              <p>{{ item.n }} câu hỏi</p>
+            </div>
+          </div>
+          {% if item.n >= 10 %}
+          <a class="subtopic-button" href="{{ url_for('practice_subtopic', subtopic_id=item.id) }}">Luyện 10 câu <span>→</span></a>
+          {% else %}
+          <span class="subtopic-unavailable">{{ item.n }}/10 câu · Chưa đủ câu hỏi</span>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="subtopics-empty">Chuyên đề này chưa có mục con. Thầy cô sẽ bổ sung nội dung sau.</div>
+    {% endif %}
+  </section>
+</div>
+
+<style>
+.subtopics-page { max-width: 950px; margin: 0 auto; padding: 8px 0 36px; }
+.back-link { display: inline-block; margin-bottom: 18px; color: #64748b; text-decoration: none; }
+.subtopics-header { padding: 24px 27px; border-radius: 18px; background: linear-gradient(135deg,#eef7ff,#f8fbff 60%,#effcf5); border: 1px solid rgba(30,100,160,.12); }
+.subtopics-header h1 { margin: 7px 0; font-size: clamp(25px,4vw,34px); }
+.subtopics-header p { margin: 0; color: #64748b; }
+.subtopics-list { margin-top: 24px; }
+.subtopics-list h2 { margin-bottom: 13px; }
+.subtopic-cards { display: grid; gap: 11px; }
+.subtopic-card { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 14px; border: 1px solid rgba(100,116,139,.2); background: var(--card,#fff); }
+.subtopic-card-main { display: flex; align-items: center; gap: 13px; min-width: 0; }
+.subtopic-number { width: 40px; height: 40px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 12px; background: #f1f5f9; color: #475569; font-weight: 700; }
+.subtopic-card h3 { margin: 0 0 4px; font-size: 16px; }
+.subtopic-card p { margin: 0; color: #64748b; font-size: 13px; }
+.subtopic-button { padding: 9px 13px; white-space: nowrap; text-decoration: none; color: #fff; background: #2563eb; border-radius: 9px; }
+.subtopic-button span { margin-left: 6px; }
+.subtopic-unavailable { color: #94a3b8; font-size: 13px; white-space: nowrap; }
+.subtopics-empty { padding: 22px; border: 1px dashed #cbd5e1; border-radius: 14px; color: #64748b; }
+@media(max-width:600px) { .subtopic-card { align-items: flex-start; flex-direction: column; } .subtopic-button,.subtopic-unavailable { margin-left: 53px; } }
+</style>
+{% endblock %}

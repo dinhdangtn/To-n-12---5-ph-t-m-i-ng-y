@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="student-page">
+  <header class="student-welcome">
+    <div class="eyebrow">KHÔNG GIAN HỌC TẬP</div>
+    <h1>Chào {{ session.get('student_name', 'bạn') }}!</h1>
+    <p>Chọn luyện theo từng dạng bài hoặc tạo đề trộn 10 câu từ 1, 2 hay cả 4 chuyên đề.</p>
+  </header>
+
+  <section class="student-stats">
+    <div class="student-stat"><span>📝</span><small>Lượt làm bài</small><strong>{{ stats.total }}</strong></div>
+    <div class="student-stat"><span>✅</span><small>Câu trả lời đúng</small><strong>{{ stats.correct }}</strong></div>
+    <div class="student-stat"><span>↩️</span><small>Câu cần ôn lại</small><strong>{{ wrong }}</strong></div>
+  </section>
+
+  <section class="student-topics">
+    <div class="section-heading">
+      <div class="eyebrow">CHƯƠNG TRÌNH ÔN TẬP</div>
+      <h2>Chọn chuyên đề</h2>
+    </div>
+
+    {% if topics %}
+    <div class="topic-cards">
+      {% for topic in topics %}
+      <a class="topic-card" href="{{ url_for('topic_detail', topic_id=topic.id) }}">
+        <div class="topic-card-icon">📚</div>
+        <div class="topic-card-content">
+          <h3>{{ topic.name }}</h3>
+          <p>{{ topic.subtopic_count }} mục con · {{ topic.n }} câu hỏi</p>
+        </div>
+        <span class="topic-card-arrow">›</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="student-empty">
+      Chưa có chuyên đề nào. Thầy cô sẽ bổ sung nội dung ôn tập trong thời gian tới.
+    </div>
+    {% endif %}
+  </section>
+
+  <div class="student-actions">
+    <a class="student-secondary-link" href="{{ url_for('wrong') }}">Xem các câu cần ôn lại <span>→</span></a>
+    <a class="student-secondary-link" href="{{ url_for('practice_random') }}">🎲 Luyện tập trộn 10 câu (1 / 2 / 4 chuyên đề) <span>→</span></a>
+  </div>
+</div>
+
+<style>
+.student-page { max-width: 1100px; margin: 0 auto; padding: 8px 0 36px; }
+.student-welcome { padding: 26px 28px; border-radius: 20px; background: linear-gradient(135deg,#eef7ff,#f8fbff 58%,#effcf5); border: 1px solid rgba(30,100,160,.12); }
+.student-welcome h1 { margin: 8px 0; font-size: clamp(25px,4vw,34px); }
+.student-welcome p { margin: 0; color: #64748b; }
+.student-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 18px 0 28px; }
+.student-stat { padding: 16px; border: 1px solid rgba(100,116,139,.18); border-radius: 14px; display: grid; gap: 5px; background: var(--card, #fff); }
+.student-stat span { font-size: 21px; }
+.student-stat small { color: #64748b; }
+.student-stat strong { font-size: 23px; }
+.section-heading h2 { margin: 5px 0 14px; }
+.topic-cards { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px; }
+.topic-card { min-width: 0; display: flex; align-items: center; gap: 14px; padding: 18px; border-radius: 15px; border: 1px solid rgba(100,116,139,.2); background: var(--card,#fff); color: inherit; text-decoration: none; transition: transform .15s ease, box-shadow .15s ease; }
+.topic-card:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(15,23,42,.07); }
+.topic-card-icon { width: 48px; height: 48px; border-radius: 13px; display: grid; place-items: center; background: #f1f5f9; font-size: 23px; flex: 0 0 auto; }
+.topic-card-content { flex: 1; min-width: 0; }
+.topic-card h3 { margin: 0 0 5px; font-size: 17px; }
+.topic-card p { margin: 0; color: #64748b; font-size: 13px; }
+.topic-card-arrow { font-size: 25px; color: #64748b; }
+.student-empty { padding: 22px; border: 1px dashed #cbd5e1; border-radius: 14px; color: #64748b; }
+.student-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.student-secondary-link { padding: 11px 15px; border-radius: 11px; background: #f1f5f9; color: inherit; text-decoration: none; }
+.student-secondary-link span { margin-left: 8px; }
+@media(max-width:650px) { .student-stats { grid-template-columns: 1fr; } .topic-cards { grid-template-columns: 1fr; } .student-welcome { padding: 21px 18px; } }
+</style>
+{% endblock %}
