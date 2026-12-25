@@ -1,4 +1,3 @@
-
 {% extends 'base.html' %}
 
 {% block content %}
@@ -155,7 +154,7 @@
                             ＋ Nạp câu hỏi cho mục con này
                           </button>
                           {% if child.question_count|int == 0 %}
-                            <form method="post" action="{{ url_for('delete_lesson_item', item_id=child.id) }}" onsubmit="return confirm('Xóa mục con {{ child.name|e }}?');">
+                            <form method="post" action="{{ url_for('delete_lesson_item', item_id=child.id) }}" onsubmit="return confirm('Xóa mục con này?');">
                               <button type="submit" class="danger-small-button">Xóa mục con</button>
                             </form>
                           {% else %}
@@ -168,12 +167,14 @@
                 {% else %}
                   <p class="muted">Bài này chưa có mục con.</p>
                 {% endif %}
+
                 <form class="inline-form lesson-child-add-form" method="post" action="{{ url_for('add_lesson_item') }}">
                   <input type="hidden" name="topic_id" value="{{ t.id }}">
                   <input type="hidden" name="lesson_title" value="{{ section.title }}">
                   <input name="name" placeholder="Thêm mục con trong bài này" required maxlength="150">
                   <button type="submit">＋ Thêm mục con vào bài</button>
                 </form>
+
                 <ol>
                   {% for item in section['items'] %}
                     <li class="lesson-row">
@@ -181,14 +182,28 @@
                         <span class="lesson-name">Dạng: {{ item.name }}</span>
                         <span class="lesson-question-count">{{ item.question_count }} câu</span>
                       </div>
-                      <button
-                        type="button"
-                        class="add-questions-for-type"
-                        data-subtopic-id="{{ item.id }}"
-                        data-subtopic-label="{{ item.full_name|e }}"
-                      >
-                        ＋ Nạp thêm câu hỏi cho dạng này
-                      </button>
+
+                      <!-- CÁC NÚT QUẢN LÝ DẠNG -->
+                      <div class="lesson-type-actions">
+                        <button
+                          type="button"
+                          class="add-questions-for-type"
+                          data-subtopic-id="{{ item.id }}"
+                          data-subtopic-label="{{ item.full_name|e }}"
+                        >
+                          ＋ Nạp thêm câu hỏi cho dạng này
+                        </button>
+
+                        <form
+                          method="POST"
+                          action="{{ url_for('delete_subtopic', subtopic_id=item.id) }}"
+                          onsubmit="return confirm('Thầy có chắc chắn muốn xóa dạng này cùng toàn bộ câu hỏi, lịch sử làm bài và hình ảnh liên quan không?');"
+                        >
+                          <button type="submit" class="delete-subtopic-button">
+                            🗑 Xóa dạng này
+                          </button>
+                        </form>
+                      </div>
                     </li>
                   {% endfor %}
                 </ol>
@@ -231,6 +246,7 @@
       >
         <input type="hidden" id="tex-topic-id" name="topic_id" value="">
         <input type="hidden" id="tex-lesson-title" name="lesson_title" value="">
+
         <label for="tex-subtopic">Dạng bài (dùng khi nạp theo danh sách dạng cũ)</label>
         <select id="tex-subtopic" name="subtopic_id">
           <option value="">-- Chọn chương và dạng bài --</option>
@@ -245,7 +261,9 @@
             {% endif %}
           {% endfor %}
         </select>
+
         <p id="tex-selected-target" class="muted" aria-live="polite">Thầy bấm nút “Nạp câu hỏi cho mục con này” ngay cạnh Dạng bài trong đúng Chương và Bài. Hệ thống sẽ tự nhận diện cả ba cấp.</p>
+
         <label for="tex-lesson-item">Mục con / Dạng bài</label>
         <small class="muted">Mỗi mục con được tạo bên trong Bài chính là một Dạng bài để phân loại câu hỏi.</small>
         <select id="tex-lesson-item" name="lesson_item_id" data-subtopic-select="tex-subtopic">
@@ -309,6 +327,7 @@
             {% endif %}
           {% endfor %}
         </select>
+
         <label for="manual-lesson-item">Mục con trong bài (không bắt buộc)</label>
         <small class="muted">Danh sách hiển thị các mục con đã tạo. Chọn mục con thuộc đúng bài của dạng bài đang chọn.</small>
         <select id="manual-lesson-item" name="lesson_item_id" data-subtopic-select="manual-subtopic">
@@ -635,7 +654,10 @@
 
 .chapter-lesson-section li:last-child { border-bottom: 0; }
 
-.chapter-lesson-section li::marker { color: #64748b; font-weight: 700; }
+.chapter-lesson-section li::marker {
+  color: #64748b;
+  font-weight: 700;
+}
 
 .lesson-name { line-height: 1.5; }
 
@@ -690,11 +712,54 @@
   background: #dbeafe;
 }
 
+/* NHÓM NÚT QUẢN LÝ DẠNG */
+.lesson-type-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.delete-subtopic-button {
+  border: 1px solid #fecaca;
+  border-radius: 9px;
+  padding: 7px 11px;
+  background: #fff1f2;
+  color: #b91c1c;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.delete-subtopic-button:hover {
+  background: #ffe4e6;
+}
+
 @media (max-width: 700px) {
-  .lesson-row { align-items: flex-start; flex-direction: column; }
-  .lesson-child-row { align-items: flex-start; flex-direction: column; }
-  .lesson-child-actions { justify-content: flex-start; }
-  .add-questions-for-type, .add-questions-for-child { white-space: normal; text-align: left; }
+  .lesson-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .lesson-child-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .lesson-child-actions {
+    justify-content: flex-start;
+  }
+
+  .add-questions-for-type,
+  .add-questions-for-child {
+    white-space: normal;
+    text-align: left;
+  }
+
+  .lesson-type-actions {
+    align-items: flex-start;
+  }
 }
 
 .lesson-child-list {
@@ -715,7 +780,10 @@
 
 .lesson-child-row small { color: #64748b; }
 
-.lesson-child-label { flex: 1; min-width: 180px; }
+.lesson-child-label {
+  flex: 1;
+  min-width: 180px;
+}
 
 .lesson-child-actions {
   display: flex;
@@ -744,9 +812,21 @@
 .chapter-lesson-section > ol { margin-top: 8px; }
 
 @media (max-width: 600px) {
-  .chapter-accordion-summary { gap: 9px; padding: 13px 12px; }
-  .chapter-order { min-width: 64px; font-size: 0.68rem; padding: 7px 6px; }
-  .chapter-accordion-content { padding: 2px 12px 14px; }
+  .chapter-accordion-summary {
+    gap: 9px;
+    padding: 13px 12px;
+  }
+
+  .chapter-order {
+    min-width: 64px;
+    font-size: 0.68rem;
+    padding: 7px 6px;
+  }
+
+  .chapter-accordion-content {
+    padding: 2px 12px 14px;
+  }
+
   .lesson-question-count { margin-left: 3px; }
 }
 
