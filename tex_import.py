@@ -1,24 +1,19 @@
 
-"""Parse ex_test LaTeX questions and extract visual environments to PNG assets.
-
-The parser does not upload assets or write to the database. Each question
-contains an ``assets`` list with PNG bytes; the Flask layer is responsible
-for uploading them and persisting their storage paths.
-"""
+"""Parse ex_test LaTeX questions and extract visual environments to PNG assets."""
 
 import re
 import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
-from tex_renderer import render_latex_to_png, LatexRenderError
+from tex_renderer import render_latex_to_png
 
 
 VISUAL_ENVIRONMENTS = ("tikzpicture", "tabular", "tabular*", "tabularx")
-ASSET_MARKER_PREFIX = "@@TOAN12_ASSET_"
+ASSET_MARKER_PREFIX = "@@TOAN12_ASSET_@"
 
 
 def extract_braced_content(text: str, start: int) -> Tuple[Optional[str], int]:
-    """Read a balanced {...} group; braces escaped with an odd number of \\ are ignored."""
+    """Read a balanced {...} group."""
     if start >= len(text) or text[start] != "{":
         return None, start
 
@@ -52,7 +47,7 @@ def skip_whitespace(text: str, pos: int) -> int:
 
 
 def find_command_groups(text: str, command: str):
-    """Find first balanced braced argument after each occurrence of a command."""
+    """Find balanced braced arguments after a command."""
     results = []
     pattern = re.compile(r"\\" + re.escape(command) + r"\b")
 
@@ -69,7 +64,7 @@ def find_command_groups(text: str, command: str):
 
 
 def strip_tex_comments(text: str) -> str:
-    """Remove unescaped TeX comments while preserving escaped percent signs."""
+    """Remove unescaped TeX comments."""
     cleaned_lines = []
 
     for line in text.splitlines():
@@ -121,7 +116,13 @@ def normalize_math(text: str) -> str:
         return ""
 
     text = text.replace("\r\n", "\n").replace("\r", "\n")
-    text = re.sub(r"\\displaystyle\s*", r"\\displaystyle ", text)
+
+    text = re.sub(
+        r"\\displaystyle\s*",
+        r"\\displaystyle ",
+        text
+    )
+
     text = re.sub(
         r"\\overrightarrow\s*\{([^{}]+)\}",
         r"\\vec{\1}",
@@ -133,20 +134,6 @@ def normalize_math(text: str) -> str:
 
 def normalize_answer_marker(text: str) -> str:
     return re.sub(r"\\True\b\s*", "", text).strip()
-
-
-def _environment_start(text: str, pos: int):
-    """Return (environment_name, start_of_begin_command, end_of_begin_command)."""
-    match = re.match(
-        r"\\begin\s*\{\s*(tikzpicture|tabular\*?|tabularx)\s*\}",
-        text[pos:],
-        flags=re.I,
-    )
-
-    if not match:
-        return None
-
-    return match.group(1), pos, pos + match.end()
 
 
 def _find_environment_end(text: str, env_name: str, body_start: int):
@@ -177,7 +164,7 @@ def _compile_asset(
     field_name: str,
     alt: str
 ):
-    """Compile one visual fragment; leave source untouched if compilation fails."""
+    """Compile one visual fragment into PNG."""
     try:
         png_bytes = render_latex_to_png(source)
 
@@ -204,84 +191,40 @@ def _compile_asset(
     return marker
 
 
-def _process_immini(
-    text: str,
-    assets: List[Dict[str, Any]],
-    errors: List[str],
-    field_name: str
-) -> str:
-    """Turn \immini{left}{right} into a two-column HTML wrapper with a PNG on the right."""
-    command_re = re.compile(r"\\immini\b")
-    cursor = 0
-    output = []
+def _extract_immini(text: str):
+    """
+    Extract the first complete \\immini{left}{right}.
 
-    while True:
-        match = command_re.search(text, cursor)
+    Return:
+        (left, right, command_start, command_end)
+    or None if the command is incomplete.
+    """
+    match = re.search(r"\\immini\b", text)
 
-        if not match:
-            output.append(text[cursor:])
-            break
+    if not match:
+        return None
 
-        output.append(text[cursor:match.start()])
+    pos = skip_whitespace(text, match.end())
 
-        pos = skip_whitespace(text, match.end())
+    if pos >= len(text) or text[pos] != "{":
+        return None
 
-        if pos >= len(text) or text[pos] != "{":
-            output.append(text[match.start():match.end()])
-            cursor = match.end()
-            continue
+    left, left_end = extract_braced_content(text, pos)
 
-        left, left_end = extract_braced_content(text, pos)
+    if left is None:
+        return None
 
-        if left is None:
-            output.append(text[match.start():])
-            break
+    pos2 = skip_whitespace(text, left_end)
 
-        pos2 = skip_whitespace(text, left_end)
+    if pos2 >= len(text) or text[pos2] != "{":
+        return None
 
-        if pos2 >= len(text) or text[pos2] != "{":
-            output.append(text[match.start():left_end])
-            cursor = left_end
-            continue
+    right, right_end = extract_braced_content(text, pos2)
 
-        right, right_end = extract_braced_content(text, pos2)
+    if right is None:
+        return None
 
-        if right is None:
-            output.append(text[match.start():])
-            break
-
-        right_clean = remove_center_environment(right).strip()
-
-        marker = _compile_asset(
-            right_clean,
-            assets,
-            errors,
-            field_name,
-            alt="Hình minh họa",
-        )
-
-        if marker:
-            left_html = _process_visuals(
-                left.strip(),
-                assets,
-                errors,
-                field_name
-            )
-
-            replacement = (
-                '<div class="immini-layout">'
-                '<div class="immini-text">' + left_html + '</div>'
-                '<div class="immini-figure">' + marker + '</div>'
-                '</div>'
-            )
-
-        else:
-            replacement = text[match.start():right_end]
-
-        output.append(replacement)
-        cursor = right_end
-
-    return "".join(output)
+    return left, right, match.start(), right_end
 
 
 def _process_visuals(
@@ -290,7 +233,7 @@ def _process_visuals(
     errors: List[str],
     field_name: str
 ) -> str:
-    """Extract supported TikZ/table environments from a field and replace with tokens."""
+    """Extract TikZ and table environments and replace them with PNG markers."""
     if not text:
         return ""
 
@@ -348,13 +291,60 @@ def _process_visuals(
     return "".join(output)
 
 
+def _process_immini(
+    text: str,
+    assets: List[Dict[str, Any]],
+    errors: List[str],
+    field_name: str
+) -> str:
+    """Convert a complete immini command into a two-column layout."""
+    extracted = _extract_immini(text)
+
+    if not extracted:
+        return text
+
+    left, right, start, end = extracted
+
+    right_clean = remove_center_environment(right).strip()
+
+    marker = _compile_asset(
+        right_clean,
+        assets,
+        errors,
+        field_name,
+        alt="Hình minh họa",
+    )
+
+    if not marker:
+        return text
+
+    prefix = text[:start]
+    suffix = text[end:]
+
+    left_html = _process_visuals(
+        left.strip(),
+        assets,
+        errors,
+        field_name
+    )
+
+    return (
+        prefix
+        + '<div class="immini-layout">'
+        + '<div class="immini-text">' + left_html + '</div>'
+        + '<div class="immini-figure">' + marker + '</div>'
+        + '</div>'
+        + suffix
+    )
+
+
 def prepare_content(
     text: str,
     assets=None,
     errors=None,
     field_name="question"
 ) -> str:
-    """Normalize a field and extract visual environments to PNG markers."""
+    """Normalize content and extract visual environments into PNG assets."""
     if not text:
         return ""
 
@@ -367,7 +357,7 @@ def prepare_content(
     text = normalize_math(text)
     text = remove_center_environment(text)
 
-    # Process immini before standalone environments.
+    # Process immini before standalone TikZ/table environments.
     text = _process_immini(
         text,
         assets,
@@ -388,11 +378,7 @@ def prepare_content(
 def parse_choice_options(content: str):
     """
     Parse exactly four braced options and identify the unique \\True option.
-
-    Important:
-    Stop immediately after reading four options. Content after the fourth
-    option may contain TikZ, tables, or other LaTeX environments and must
-    not be interpreted as additional answer options.
+    Stop immediately after reading four options.
     """
     options = []
     i = 0
@@ -443,14 +429,82 @@ def parse_choice_options(content: str):
     return cleaned_options, correct[0], None
 
 
-def parse_ex_test(raw: str):
-    """Parse ex_test four-option questions and attach PNG assets for supported visuals.
+def _make_immini_question(
+    block: str,
+    choice_start: int,
+    left: str,
+    right: str,
+    immini_start: int,
+    immini_end: int,
+    assets: List[Dict[str, Any]],
+    render_errors: List[str]
+):
+    """
+    Build question content when \\choice is inside the first argument
+    of \\immini.
+    """
+    prompt = left[:choice_start].strip()
 
-    Return shape remains ``(questions, errors)`` for compatibility.
-    Each parsed question retains the existing DB fields and adds:
-      - source_tex: original complete ex block
-      - assets: list of PNG assets to upload in app.py
-      - render_errors: visual-render warnings for that question
+    prefix = block[:immini_start]
+    suffix = block[immini_end:]
+
+    right_clean = remove_center_environment(right).strip()
+
+    marker = _compile_asset(
+        right_clean,
+        assets,
+        render_errors,
+        "question",
+        alt="Hình minh họa",
+    )
+
+    prefix_html = prepare_content(
+        prefix,
+        assets,
+        render_errors,
+        "question"
+    )
+
+    prompt_html = prepare_content(
+        prompt,
+        assets,
+        render_errors,
+        "question"
+    )
+
+    suffix_html = prepare_content(
+        suffix,
+        assets,
+        render_errors,
+        "question"
+    )
+
+    if marker:
+        layout_html = (
+            '<div class="immini-layout">'
+            '<div class="immini-text">' + prompt_html + '</div>'
+            '<div class="immini-figure">' + marker + '</div>'
+            '</div>'
+        )
+    else:
+        # Preserve the text if the diagram cannot be compiled.
+        layout_html = prompt_html + "\n" + right_clean
+
+    return prefix_html + layout_html + suffix_html
+
+
+def parse_ex_test(raw: str):
+    """
+    Parse ex_test four-option questions.
+
+    Supports:
+      1. Ordinary questions with \\choice outside \\immini.
+      2. Questions with \\choice nested inside the first argument of \\immini.
+      3. TikZ diagrams in the second argument of \\immini.
+
+    Each question retains:
+      question, option_a, option_b, option_c, option_d,
+      answer, explanation, source_tex, assets, render_errors.
     """
     questions = []
     errors = []
@@ -490,49 +544,135 @@ def parse_ex_test(raw: str):
             else ""
         )
 
-        choice_match = re.search(r"\\choice\b", block)
-
-        if not choice_match:
-            errors.append(
-                f"Câu {number}: không tìm thấy lệnh \\choice; "
-                "phiên bản này chỉ nhập câu trắc nghiệm 4 lựa chọn."
-            )
-            continue
-
-        question_text = block[:choice_match.start()].strip()
-
-        question_text = re.sub(
-            r"^(?:\[[^\]]*\]\s*)+",
-            "",
-            question_text
+        explanation_start = (
+            explanation_group[1]
+            if explanation_group
+            else len(block)
         )
 
-        if explanation_group:
-            options_content = block[
-                choice_match.end():explanation_group[1]
-            ]
-        else:
-            options_content = block[choice_match.end():]
-
-        options, answer, choice_error = parse_choice_options(
-            options_content
-        )
-
-        if choice_error:
-            errors.append(
-                f"Câu {number}: {choice_error}"
-            )
-            continue
+        # Only search for choices before the explanation.
+        body_before_explanation = block[:explanation_start]
 
         assets = []
         render_errors = []
 
-        question_html = prepare_content(
-            question_text,
-            assets,
-            render_errors,
-            "question"
-        )
+        immini = _extract_immini(body_before_explanation)
+
+        nested_choice = False
+
+        if immini:
+            left, right, immini_start, immini_end = immini
+
+            # First check whether \\choice is inside the left argument.
+            choice_match_left = re.search(r"\\choice\b", left)
+
+            if choice_match_left:
+                nested_choice = True
+
+                options_content = left[choice_match_left.end():]
+
+                options, answer, choice_error = parse_choice_options(
+                    options_content
+                )
+
+                if choice_error:
+                    errors.append(
+                        f"Câu {number}: {choice_error}"
+                    )
+                    continue
+
+                question_html = _make_immini_question(
+                    body_before_explanation,
+                    choice_match_left.start(),
+                    left,
+                    right,
+                    immini_start,
+                    immini_end,
+                    assets,
+                    render_errors
+                )
+
+            else:
+                # Choice may be outside the immini command.
+                choice_match = re.search(
+                    r"\\choice\b",
+                    body_before_explanation
+                )
+
+                if not choice_match:
+                    errors.append(
+                        f"Câu {number}: không tìm thấy lệnh \\choice."
+                    )
+                    continue
+
+                options_content = body_before_explanation[
+                    choice_match.end():
+                ]
+
+                options, answer, choice_error = parse_choice_options(
+                    options_content
+                )
+
+                if choice_error:
+                    errors.append(
+                        f"Câu {number}: {choice_error}"
+                    )
+                    continue
+
+                question_source = body_before_explanation[
+                    :choice_match.start()
+                ]
+
+                question_html = prepare_content(
+                    question_source,
+                    assets,
+                    render_errors,
+                    "question"
+                )
+
+        else:
+            # Ordinary question without immini.
+            choice_match = re.search(
+                r"\\choice\b",
+                body_before_explanation
+            )
+
+            if not choice_match:
+                errors.append(
+                    f"Câu {number}: không tìm thấy lệnh \\choice."
+                )
+                continue
+
+            question_source = body_before_explanation[
+                :choice_match.start()
+            ]
+
+            options_content = body_before_explanation[
+                choice_match.end():
+            ]
+
+            options, answer, choice_error = parse_choice_options(
+                options_content
+            )
+
+            if choice_error:
+                errors.append(
+                    f"Câu {number}: {choice_error}"
+                )
+                continue
+
+            question_html = prepare_content(
+                question_source,
+                assets,
+                render_errors,
+                "question"
+            )
+
+        if not question_html.strip():
+            errors.append(
+                f"Câu {number}: nội dung câu hỏi đang trống."
+            )
+            continue
 
         option_html = [
             prepare_content(
@@ -550,12 +690,6 @@ def parse_ex_test(raw: str):
             render_errors,
             "explanation"
         )
-
-        if not question_html.strip():
-            errors.append(
-                f"Câu {number}: nội dung câu hỏi đang trống."
-            )
-            continue
 
         questions.append({
             "question": question_html,
