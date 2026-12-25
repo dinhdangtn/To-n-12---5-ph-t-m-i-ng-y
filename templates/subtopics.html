@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% block content %}
+<a href="{{ url_for('student_home') }}" class="student-back-link">← Về danh sách chương</a>
+<section class="catalog-header">
+  <div class="eyebrow">DANH MỤC LUYỆN TẬP</div>
+  <h1>{{ topic.name }}</h1>
+  <p>Chọn luyện tập toàn chương, từng bài hoặc từng dạng / mục nhỏ.</p>
+  <a class="button" href="{{ url_for('practice', topic_id=topic.id) }}">📘 Luyện tập theo chương</a>
+</section>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+  {% endif %}
+{% endwith %}
+
+<section class="catalog-lessons">
+  <h2>📖 Các bài / dạng bài</h2>
+  {% for lesson in subtopics %}
+    <article class="catalog-lesson">
+      <div class="catalog-lesson-heading">
+        <div>
+          <div class="catalog-kicker">BÀI {{ loop.index }}</div>
+          <h3>{{ lesson.name }}</h3>
+          <p>{{ lesson.n }} câu hỏi thuộc bài này</p>
+        </div>
+        <a class="button" href="{{ url_for('practice_subtopic', subtopic_id=lesson.id) }}">Luyện tập theo bài</a>
+      </div>
+
+      {% if lesson.children %}
+        <div class="catalog-children-title">Các dạng / mục nhỏ</div>
+        <div class="catalog-child-list">
+          {% for child in lesson.children %}
+            <div class="catalog-child">
+              <div><strong>{{ child.name }}</strong><small>{{ child.n }} câu hỏi</small></div>
+              <a class="student-child-button" href="{{ url_for('practice_subtopic_item', item_id=child.id) }}">Luyện tập dạng này →</a>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="catalog-no-child">Bài này chưa có mục nhỏ. Học sinh vẫn có thể luyện tập theo toàn bài.</p>
+      {% endif %}
+    </article>
+  {% else %}
+    <div class="empty">Chương này chưa có bài / dạng bài.</div>
+  {% endfor %}
+</section>
+
+<style>
+.student-back-link{display:inline-block;margin:0 0 18px;color:#64748b;text-decoration:none;font-weight:700}.catalog-header{padding:26px;border-radius:20px;background:linear-gradient(135deg,#eff6ff,#f8fafc 65%,#ecfeff);border:1px solid #dbeafe}.catalog-header h1{margin:8px 0}.catalog-header p{margin:0 0 16px}.catalog-lesson{margin:16px 0;padding:22px;background:#fff;border:1px solid #e2e8f0;border-radius:18px}.catalog-lesson-heading{display:flex;justify-content:space-between;align-items:center;gap:15px}.catalog-kicker{font-size:11px;font-weight:800;letter-spacing:.1em;color:#2563eb}.catalog-lesson h3{margin:5px 0}.catalog-lesson-heading p{margin:0;font-size:13px}.catalog-children-title{margin:20px 0 8px;font-size:13px;font-weight:800;color:#475569}.catalog-child-list{display:grid;gap:8px}.catalog-child{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 15px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px}.catalog-child strong{display:block}.catalog-child small{display:block;margin-top:4px;color:#64748b}.student-child-button{color:#2563eb;text-decoration:none;font-size:13px;font-weight:800;white-space:nowrap}.catalog-no-child{font-size:13px;color:#64748b;margin-top:14px}
+@media(max-width:650px){.catalog-lesson-heading,.catalog-child{align-items:flex-start;flex-direction:column}.catalog-lesson-heading .button{width:100%;text-align:center}.student-child-button{white-space:normal}}
+</style>
+{% endblock %}

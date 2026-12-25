@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="student-welcome">
+  <div class="eyebrow">HỌC TOÁN CÙNG THẦY ĐĂNG</div>
+  <h1>Xin chào {{ session.get('student_name', 'bạn') }}!</h1>
+  <p>Chọn chương, bài hoặc dạng bài để bắt đầu luyện tập.</p>
+  <div class="student-stats">
+    <div><small>Số câu đã làm</small><b>{{ stats.total or 0 }}</b></div>
+    <div><small>Số câu đúng</small><b>{{ stats.correct or 0 }}</b></div>
+    <div><small>Câu từng làm sai</small><b>{{ wrong or 0 }}</b></div>
+  </div>
+  <a class="random-entry-button" href="{{ url_for('practice_random') }}">🎲 Luyện tập ngẫu nhiên</a>
+</section>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    {% for category, message in messages %}
+      <div class="flash {{ category }}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+{% endwith %}
+
+<section class="student-chapters">
+  <div class="eyebrow">LỘ TRÌNH ÔN TẬP</div>
+  <h2>📚 Luyện tập theo chương</h2>
+  <div class="student-chapter-grid">
+    {% for t in topics %}
+      <article class="student-chapter-card">
+        <div class="student-chapter-number">CHƯƠNG {{ loop.index }}</div>
+        <h3>{{ t.name }}</h3>
+        <p>{{ t.n }} câu hỏi trong ngân hàng</p>
+        <div class="student-card-actions">
+          <a class="button" href="{{ url_for('practice', topic_id=t.id) }}">Luyện tập chương</a>
+          <a class="student-secondary-button" href="{{ url_for('topic_detail', topic_id=t.id) }}">Xem bài và dạng →</a>
+        </div>
+      </article>
+    {% else %}
+      <div class="empty">Hiện chưa có chương nào được tạo.</div>
+    {% endfor %}
+  </div>
+</section>
+
+<style>
+.student-welcome{padding:28px;border-radius:20px;background:linear-gradient(135deg,#eff6ff,#f5f3ff 58%,#ecfeff);border:1px solid #dbeafe;margin-bottom:24px}
+.student-welcome h1{font-size:clamp(28px,4vw,38px);margin:8px 0}.student-welcome>p{margin:0 0 18px}
+.student-stats{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.student-stats>div{min-width:125px;padding:12px 16px;background:#fff;border:1px solid #e2e8f0;border-radius:14px}.student-stats small{display:block;color:#64748b}.student-stats b{font-size:23px}
+.student-chapter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.student-chapter-card{padding:21px;background:#fff;border:1px solid #e2e8f0;border-radius:18px}.student-chapter-number{font-size:11px;font-weight:800;letter-spacing:.1em;color:#2563eb}.student-chapter-card h3{margin:9px 0 5px}.student-chapter-card p{font-size:13px;margin:0 0 15px}.student-card-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.student-secondary-button{color:#2563eb;font-weight:750;text-decoration:none;padding:10px 4px}
+@media(max-width:700px){.student-chapter-grid{grid-template-columns:1fr}}
+</style>
+{% endblock %}
