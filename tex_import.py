@@ -1,4 +1,3 @@
-
 """Parse ex_test LaTeX questions and extract visual environments to PNG assets.
 
 A question is accepted only when every visual fragment in its question,
