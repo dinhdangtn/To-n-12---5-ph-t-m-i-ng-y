@@ -1,3 +1,4 @@
+
 {% extends 'base.html' %}
 
 {% block content %}
@@ -106,7 +107,7 @@
     </div>
   </section>
 
-  <!-- DANH SÁCH CHƯƠNG THEO THỨ TỰ, MỞ RỘNG ĐỂ XEM BÀI -->
+  <!-- DANH SÁCH CHƯƠNG -->
   <section class="section-card topic-manager">
     <div class="eyebrow">QUẢN LÝ KIẾN THỨC</div>
     <h2>📚 Danh mục chương trình</h2>
@@ -318,13 +319,7 @@
         </select>
 
         <label for="manual-question">Nội dung câu hỏi</label>
-        <textarea
-          id="manual-question"
-          name="question"
-          rows="4"
-          placeholder="Có thể dùng LaTeX, ví dụ $x^2-2x+1=0$."
-          required
-        ></textarea>
+        <textarea id="manual-question" name="question" rows="4" placeholder="Có thể dùng LaTeX, ví dụ $x^2-2x+1=0$." required></textarea>
 
         <label for="manual-a">Phương án A</label>
         <input id="manual-a" name="option_a" placeholder="Nội dung phương án A" required>
@@ -355,12 +350,7 @@
         </select>
 
         <label for="manual-explanation">Lời giải / hướng dẫn</label>
-        <textarea
-          id="manual-explanation"
-          name="explanation"
-          rows="4"
-          placeholder="Lời giải hoặc hướng dẫn (không bắt buộc)"
-        ></textarea>
+        <textarea id="manual-explanation" name="explanation" rows="4" placeholder="Lời giải hoặc hướng dẫn (không bắt buộc)"></textarea>
 
         <button type="submit">＋ Lưu câu hỏi</button>
       </form>
@@ -445,6 +435,19 @@
         <div class="question-bank-explanation">{{ q.explanation|safe }}</div>
       </details>
       {% endif %}
+
+      <!-- NÚT XÓA RIÊNG TỪNG CÂU HỎI -->
+      <form
+        method="POST"
+        action="{{ url_for('delete_question', question_id=q.id) }}"
+        class="delete-question-form"
+        onsubmit="return confirm('Thầy có chắc chắn muốn xóa câu hỏi mã {{ q.id }} không? Lịch sử làm bài và hình ảnh liên quan đến câu hỏi này cũng sẽ bị xóa.');"
+      >
+        <button type="submit" class="delete-question-button">
+          🗑 Xóa câu hỏi này
+        </button>
+      </form>
+
     </article>
     {% else %}
     <div class="empty">
@@ -537,7 +540,7 @@
   overflow-wrap: anywhere;
 }
 
- .chapter-accordion-list {
+.chapter-accordion-list {
   display: grid;
   gap: 12px;
   margin-top: 18px;
@@ -661,7 +664,6 @@
 
 .danger-small-button:hover { background: #ffe4e6; }
 
-
 .lesson-question-count {
   display: inline-block;
   margin-left: 8px;
@@ -670,7 +672,7 @@
   white-space: nowrap;
 }
 
- .subtopic-add-form { margin-top: 16px; }
+.subtopic-add-form { margin-top: 16px; }
 
 .add-questions-for-type {
   flex: 0 0 auto;
@@ -694,17 +696,52 @@
   .lesson-child-actions { justify-content: flex-start; }
   .add-questions-for-type, .add-questions-for-child { white-space: normal; text-align: left; }
 }
-.lesson-child-list { list-style: none; margin: 8px 0 10px; padding: 0 0 0 12px; border-left: 3px solid #bfdbfe; }
-.lesson-child-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 10px !important; border-bottom: 1px dashed rgba(100,116,139,.18); }
-.lesson-child-row small { color: #64748b; }
-.lesson-child-label { flex: 1; min-width: 180px; }
-.lesson-child-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
-.add-questions-for-child { border: 1px solid #bfdbfe; background: #eff6ff; color: #1d4ed8; border-radius: 9px; padding: 7px 11px; font-weight: 700; cursor: pointer; }
-.add-questions-for-child:hover { background: #dbeafe; }
-.lesson-child-add-form { margin: 8px 0 14px 12px; }
-.lesson-child-add-form input { min-width: 180px; }
-.chapter-lesson-section > ol { margin-top: 8px; }
 
+.lesson-child-list {
+  list-style: none;
+  margin: 8px 0 10px;
+  padding: 0 0 0 12px;
+  border-left: 3px solid #bfdbfe;
+}
+
+.lesson-child-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px !important;
+  border-bottom: 1px dashed rgba(100,116,139,.18);
+}
+
+.lesson-child-row small { color: #64748b; }
+
+.lesson-child-label { flex: 1; min-width: 180px; }
+
+.lesson-child-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.add-questions-for-child {
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-radius: 9px;
+  padding: 7px 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.add-questions-for-child:hover { background: #dbeafe; }
+
+.lesson-child-add-form { margin: 8px 0 14px 12px; }
+
+.lesson-child-add-form input { min-width: 180px; }
+
+.chapter-lesson-section > ol { margin-top: 8px; }
 
 @media (max-width: 600px) {
   .chapter-accordion-summary { gap: 9px; padding: 13px 12px; }
@@ -718,9 +755,7 @@
   border-bottom: 1px solid rgba(100, 116, 139, 0.2);
 }
 
-.question-bank-item:last-child {
-  border-bottom: none;
-}
+.question-bank-item:last-child { border-bottom: none; }
 
 .question-bank-meta {
   display: flex;
@@ -753,9 +788,7 @@
   vertical-align: middle;
 }
 
-.question-bank-options {
-  margin-top: 12px;
-}
+.question-bank-options { margin-top: 12px; }
 
 .question-bank-options p {
   padding: 8px 10px;
@@ -769,13 +802,9 @@
   color: #065f46;
 }
 
-.question-bank-options .correct-option b {
-  margin-left: 6px;
-}
+.question-bank-options .correct-option b { margin-left: 6px; }
 
-.question-bank-item details {
-  margin-top: 12px;
-}
+.question-bank-item details { margin-top: 12px; }
 
 .question-bank-item summary {
   cursor: pointer;
@@ -787,6 +816,29 @@
   padding: 12px;
   background: #f8fafc;
   border-radius: 10px;
+}
+
+/* NÚT XÓA TỪNG CÂU HỎI */
+.delete-question-form {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.delete-question-button {
+  border: 1px solid #fecaca;
+  border-radius: 9px;
+  padding: 9px 15px;
+  background: #fff1f2;
+  color: #b91c1c;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.delete-question-button:hover {
+  background: #ffe4e6;
 }
 
 .immini-layout {
@@ -814,9 +866,7 @@
     margin-bottom: 20px;
   }
 
-  .teacher-brand-main {
-    gap: 12px;
-  }
+  .teacher-brand-main { gap: 12px; }
 
   .teacher-brand-icon {
     width: 46px;
@@ -826,16 +876,15 @@
     font-size: 24px;
   }
 
-  .teacher-brand-title {
-    font-size: 21px;
-  }
+  .teacher-brand-title { font-size: 21px; }
 
-  .teacher-brand-slogan {
-    font-size: 14px;
-  }
+  .teacher-brand-slogan { font-size: 14px; }
 
-  .question-bank-meta {
-    gap: 6px;
+  .question-bank-meta { gap: 6px; }
+
+  .delete-question-button {
+    width: 100%;
+    text-align: center;
   }
 }
 </style>
@@ -888,11 +937,13 @@ document.addEventListener('DOMContentLoaded', function () {
       const subtopicSelect = document.getElementById('tex-subtopic');
       const hasChildTarget = childSelect && childSelect.value && document.getElementById('tex-topic-id').value;
       const hasLegacyTarget = subtopicSelect && subtopicSelect.value;
+
       if (!hasChildTarget && !hasLegacyTarget) {
         event.preventDefault();
         alert('Thầy hãy bấm “Nạp câu hỏi cho mục con này” ở đúng Chương và Bài, hoặc chọn một Dạng bài trong danh sách cũ.');
         return;
       }
+
       if (files.length === 0) {
         event.preventDefault();
         alert('Thầy vui lòng chọn ít nhất một file .tex.');
@@ -915,8 +966,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
-  // Mỗi Mục con trong Bài chính là một Dạng bài.
-  // Nút này tự gán Chương + Bài + Dạng bài; máy chủ tự tạo liên kết ngân hàng cũ.
+  // Nạp câu hỏi cho mục con.
   document.querySelectorAll('.add-questions-for-child').forEach(function (button) {
     button.addEventListener('click', function () {
       const childSelect = document.getElementById('tex-lesson-item');
@@ -928,19 +978,27 @@ document.addEventListener('DOMContentLoaded', function () {
       const topicLabel = button.getAttribute('data-topic-label') || 'Chương đã chọn';
       const lessonTitle = button.getAttribute('data-lesson-title') || '';
       const childLabel = button.getAttribute('data-child-label') || 'Dạng bài đã chọn';
+
       if (!childSelect || !importForm || !topicInput || !lessonInput) {
         alert('Không tìm thấy biểu mẫu nạp câu hỏi LaTeX.');
         return;
       }
+
       topicInput.value = topicId;
       lessonInput.value = lessonTitle;
       childSelect.value = childId;
       childSelect.dispatchEvent(new Event('change', { bubbles: true }));
+
       const subtopicSelect = document.getElementById('tex-subtopic');
       if (subtopicSelect) subtopicSelect.value = '';
+
       const notice = document.getElementById('tex-selected-target');
-      if (notice) notice.textContent = 'Đã tự chọn Chương: ' + topicLabel + ' · Bài: ' + lessonTitle + ' · Dạng bài: ' + childLabel + '. Thầy chọn file .tex để nạp.';
+      if (notice) {
+        notice.textContent = 'Đã tự chọn Chương: ' + topicLabel + ' · Bài: ' + lessonTitle + ' · Dạng bài: ' + childLabel + '. Thầy chọn file .tex để nạp.';
+      }
+
       importForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
       window.setTimeout(function () {
         const fileInput = document.getElementById('tex-file');
         if (fileInput) fileInput.focus({ preventScroll: true });
@@ -948,7 +1006,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
 
-  // Nút cạnh từng Dạng bài: tự chọn đúng dạng trong biểu mẫu nhập LaTeX.
+  // Nạp thêm câu hỏi cho dạng bài.
   document.querySelectorAll('.add-questions-for-type').forEach(function (button) {
     button.addEventListener('click', function () {
       const subtopicSelect = document.getElementById('tex-subtopic');
@@ -961,12 +1019,12 @@ document.addEventListener('DOMContentLoaded', function () {
         return;
       }
 
-      // Gán trực tiếp giá trị, không cần giáo viên thao tác chọn trong danh sách.
       subtopicSelect.value = targetId;
       subtopicSelect.dispatchEvent(new Event('change', { bubbles: true }));
 
       const childSelect = document.getElementById('tex-lesson-item');
       if (childSelect) childSelect.value = '';
+
       const topicInput = document.getElementById('tex-topic-id');
       const lessonInput = document.getElementById('tex-lesson-title');
       if (topicInput) topicInput.value = '';
@@ -976,6 +1034,7 @@ document.addEventListener('DOMContentLoaded', function () {
       if (notice) notice.textContent = 'Đang nạp câu hỏi vào: ' + targetLabel;
 
       importForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
       window.setTimeout(function () {
         const fileInput = document.getElementById('tex-file');
         if (fileInput) fileInput.focus({ preventScroll: true });
@@ -983,8 +1042,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
 
-  // Hiển thị đầy đủ mục con để giáo viên luôn chọn được.
-  // Máy chủ sẽ kiểm tra mục con có thuộc đúng bài/chương của dạng bài đã chọn hay không.
+  // Hiển thị đầy đủ mục con.
   document.querySelectorAll('select[data-subtopic-select]').forEach(function (childSelect) {
     Array.from(childSelect.querySelectorAll('option[data-lesson-title]')).forEach(function (option) {
       option.hidden = false;
