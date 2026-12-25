@@ -1,4 +1,4 @@
-
+```html
 <!doctype html>
 <html lang="vi">
 <head>
@@ -60,7 +60,7 @@
   </style>
 </head>
 
-<body>
+<body class="{% if session.get('student_id') %}student-season{% endif %}">
   <nav>
     <div class="brand">TOÁN 12</div>
 
@@ -85,3 +85,4 @@
   </main>
 </body>
 </html>
+```
