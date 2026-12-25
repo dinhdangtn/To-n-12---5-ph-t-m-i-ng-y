@@ -1,535 +1,179 @@
-:root{--bg:#f5f7fb;--card:#fff;--ink:#162033;--muted:#6b7280;--primary:#2563eb;--line:#e5e7eb;--good:#15803d;--bad:#dc2626}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}nav{height:64px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 max(24px,calc((100% - 1180px)/2));gap:24px}nav .brand{font-weight:900;margin-right:auto;letter-spacing:.06em}nav a{color:var(--muted);text-decoration:none;font-weight:600}main{max-width:1180px;margin:0 auto;padding:36px 20px 70px}h1{font-size:40px;line-height:1.1;margin:8px 0 12px}h2{margin-top:30px}p{color:var(--muted);line-height:1.6}.hero{min-height:calc(100vh - 120px);display:grid;grid-template-columns:1.2fr .8fr;gap:60px;align-items:center}.hero h1 span{color:var(--primary)}.pill,.eyebrow{font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--primary)}.login{display:flex;gap:10px;margin-top:28px}.login input,.auth-card input,.inline-form input,.qform input,.qform textarea,.qform select,.inline-form input{border:1px solid var(--line);border-radius:12px;padding:13px 14px;font:inherit;background:#fff}.login input{flex:1}.login button,button,.button{background:var(--primary);color:white;border:0;border-radius:12px;padding:13px 18px;font-weight:800;cursor:pointer;text-decoration:none;display:inline-block}.teacher-link{display:inline-block;margin-top:18px;color:var(--muted)}.card,.section-card,.topic,.question,.review,.auth-card{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 8px 30px rgba(15,23,42,.04)}.preview{padding:26px}.mini{padding:17px 0;border-bottom:1px solid var(--line);font-weight:700}.mini span{float:right;color:var(--muted);font-weight:500}.topline{display:flex;justify-content:space-between;gap:30px;align-items:flex-start}.stats{display:flex;gap:10px}.stats>div{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 20px;text-align:center;min-width:100px}.stats b{display:block;font-size:24px}.stats small{color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}.topic{padding:22px;text-decoration:none;color:var(--ink);transition:.2s}.topic:hover{transform:translateY(-3px);border-color:#bfd2ff}.topic .icon{font-size:30px}.topic h3{margin-bottom:4px}.topic p{font-size:13px}.topic span{color:var(--primary);font-weight:800}.section-card{padding:24px;margin-top:24px}.practice-head{display:flex;justify-content:space-between;align-items:center}.question{padding:26px;margin:18px 0}.qnum{font-size:12px;font-weight:900;color:var(--primary);letter-spacing:.1em}.qtext{font-size:19px;font-weight:650;margin:14px 0 22px;white-space:pre-wrap}.options{display:grid;grid-template-columns:1fr 1fr;gap:12px}.options label{cursor:pointer}.options input{display:none}.options span{display:block;padding:16px;border:1px solid var(--line);border-radius:14px;background:#fff}.options input:checked+span{border:2px solid var(--primary);background:#eef4ff}.options b{margin-right:10px;color:var(--primary)}.submit{margin-top:10px;font-size:16px}.result-head{text-align:center;padding:20px 0 10px}.review{padding:20px;margin:14px 0}.review>div{display:flex;justify-content:space-between}.review.correct{border-left:5px solid var(--good)}.review.wrong{border-left:5px solid var(--bad)}details{margin-top:12px}.empty{padding:30px;background:#fff;border-radius:18px}.auth-card{max-width:440px;margin:90px auto;padding:30px}.auth-card form{display:flex;gap:10px}.muted{font-size:13px}.admin-grid{display:grid;grid-template-columns:1.3fr .7fr;gap:20px}.inline-form{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}.inline-form input{min-width:120px;flex:1}.qform{display:grid;gap:9px}.qform textarea{min-height:70px;resize:vertical}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}code{font-size:11px}.flash{padding:12px 15px;border-radius:12px;margin-bottom:15px;background:#eef4ff}.flash.error{background:#fff0f0;color:#991b1b}.flash.success{background:#effdf4;color:#166534}@media(max-width:800px){.hero,.admin-grid{grid-template-columns:1fr}.grid{grid-template-columns:1fr 1fr}.topline{flex-direction:column}.stats{width:100%;overflow:auto}.options{grid-template-columns:1fr}h1{font-size:32px}nav{padding:0 16px}main{padding:24px 14px}.login{flex-direction:column}.auth-card form{flex-direction:column}}
-/* Ngân hàng câu hỏi */
-.question-bank-item {
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 22px;
-  margin: 16px 0;
-  overflow-wrap: anywhere;
-}
-
-.question-bank-item h3 {
-  margin: 12px 0;
-}
-
-.question-bank-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.question-bank-meta span {
-  background: #eef4ff;
-  color: var(--primary);
-  padding: 6px 10px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.question-bank-text {
-  font-size: 17px;
-  line-height: 1.8;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.question-bank-options {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px 14px;
-  margin: 16px 0;
-}
-
-.question-bank-options p {
-  margin: 0;
-  padding: 12px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  color: var(--ink);
-}
-
-.question-bank-options .correct-option {
-  background: #effdf4;
-  border-color: #86efac;
-  color: #166534;
-  font-weight: 600;
-}
-
-.question-bank-item summary {
-  cursor: pointer;
-  color: var(--primary);
-  font-weight: 700;
-  padding: 8px 0;
-}
-
-@media (max-width: 700px) {
-  .question-bank-options {
-    grid-template-columns: 1fr;
-  }
-}
-
+```css
 /* =========================================
-   LUYỆN TẬP NGẪU NHIÊN - TRANG HỌC SINH
-   ========================================= */
+   TRANG TRÍ NOEL - GIAO DIỆN HỌC SINH
+   Chỉ trang trí, không thay đổi chức năng
+========================================= */
 
-.random-entry {
+body.student-season {
     position: relative;
-    overflow: hidden;
-    margin: 24px 0 30px;
-    padding: 26px;
-    border: 1px solid #dbeafe;
-    border-radius: 20px;
-    background: linear-gradient(135deg, #eff6ff 0%, #f5f3ff 55%, #ecfeff 100%);
-    box-shadow: 0 8px 24px rgba(30, 64, 175, 0.07);
 }
 
-.random-entry::before {
-    content: "";
-    position: absolute;
-    width: 180px;
-    height: 180px;
-    right: -55px;
-    top: -75px;
-    border-radius: 50%;
-    background: rgba(99, 102, 241, 0.08);
+/* Bông tuyết trang trí hai bên màn hình */
+body.student-season::before {
+    content: "❄";
+    position: fixed;
+    top: 105px;
+    left: 12px;
+    z-index: 5;
+    color: #2563eb;
+    opacity: .22;
+    font-size: 25px;
     pointer-events: none;
 }
 
-.random-entry-content {
+body.student-season::after {
+    content: "❄";
+    position: fixed;
+    right: 14px;
+    bottom: 45px;
+    z-index: 5;
+    color: #15803d;
+    opacity: .25;
+    font-size: 28px;
+    pointer-events: none;
+}
+
+/* Dây đèn Noel trên thanh điều hướng */
+body.student-season nav {
     position: relative;
-    z-index: 1;
-    display: flex;
-    align-items: flex-start;
-    gap: 20px;
 }
 
-.random-entry-icon {
-    flex: 0 0 66px;
-    width: 66px;
-    height: 66px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 18px;
-    background: #ffffff;
-    font-size: 34px;
-    box-shadow: 0 5px 15px rgba(30, 64, 175, 0.10);
-}
-
-.random-entry-content h2 {
-    margin: 0 0 10px;
-    color: #1e3a8a;
-    font-size: 23px;
-    line-height: 1.35;
-}
-
-.random-entry-content p {
-    margin: 0 0 10px;
-    color: #475569;
-    line-height: 1.7;
-}
-
-.random-entry-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    margin-top: 8px;
-    padding: 12px 20px;
-    border: none;
-    border-radius: 12px;
-    background: linear-gradient(135deg, #2563eb, #4f46e5);
-    color: #ffffff !important;
-    font-weight: 700;
-    text-decoration: none;
-    box-shadow: 0 5px 14px rgba(37, 99, 235, 0.22);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.random-entry-button:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 20px rgba(37, 99, 235, 0.28);
-}
-
-/* =========================================
-   TRANG CHỌN CHẾ ĐỘ LUYỆN TẬP NGẪU NHIÊN
-   Dùng cho practice_random_setup.html
-   ========================================= */
-
-.random-page {
-    max-width: 1000px;
-    margin: 0 auto;
-    padding-bottom: 32px;
-}
-
-.random-header {
-    margin-bottom: 26px;
-    padding: 30px;
-    border-radius: 22px;
-    background: linear-gradient(135deg, #1d4ed8, #6d5ce8 65%, #0891b2);
-    color: #ffffff;
-    box-shadow: 0 12px 28px rgba(37, 99, 235, 0.16);
-}
-
-.random-header .eyebrow {
-    color: #dbeafe;
-    font-weight: 800;
-    letter-spacing: 1.5px;
-    font-size: 12px;
-}
-
-.random-header h1 {
-    margin: 10px 0;
-    color: #ffffff;
-    font-size: clamp(26px, 4vw, 36px);
-    line-height: 1.25;
-}
-
-.random-header p {
-    max-width: 680px;
-    margin: 0;
-    color: #eff6ff;
-    line-height: 1.7;
-}
-
-.random-mode-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px;
-    margin-bottom: 24px;
-}
-
-.random-mode-card {
-    position: relative;
-    display: block;
-    cursor: pointer;
-}
-
-.random-mode-card > input[type="radio"] {
+body.student-season nav::after {
+    content: "●  ✦  ●  ✦  ●  ✦";
     position: absolute;
-    opacity: 0;
-    width: 1px;
-    height: 1px;
+    top: -7px;
+    right: 18px;
+    color: #dc2626;
+    font-size: 10px;
+    letter-spacing: 4px;
+    opacity: .75;
+    pointer-events: none;
 }
 
-.random-mode-content {
-    height: 100%;
-    box-sizing: border-box;
-    padding: 24px;
-    border: 2px solid #e2e8f0;
-    border-radius: 20px;
-    background: #ffffff;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease,
-                transform 0.2s ease;
+/* Khu vực chào mừng học sinh */
+body.student-season .student-welcome {
+    position: relative;
+    overflow: hidden;
 }
 
-.random-mode-card:hover .random-mode-content {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.07);
+body.student-season .student-welcome::after {
+    content: "🎄";
+    position: absolute;
+    top: 12px;
+    right: 18px;
+    font-size: 27px;
+    opacity: .8;
+    pointer-events: none;
 }
 
-.random-mode-card.selected .random-mode-content,
-.random-mode-card > input[type="radio"]:checked + .random-mode-content {
-    border-color: #4f46e5;
-    background: linear-gradient(145deg, #ffffff, #f5f3ff);
-    box-shadow: 0 8px 22px rgba(79, 70, 229, 0.10);
+/* Thẻ chương */
+body.student-season .student-chapter-card {
+    position: relative;
+    overflow: hidden;
 }
 
-.random-mode-card > input[type="radio"]:focus-visible
-+ .random-mode-content {
-    outline: 3px solid #93c5fd;
-    outline-offset: 3px;
-}
-
-.random-mode-icon {
-    margin-bottom: 14px;
-    font-size: 34px;
-}
-
-.random-mode-tag {
-    margin-bottom: 8px;
-    color: #6366f1;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 1.2px;
-}
-
-.random-mode-content h2 {
-    margin: 0 0 10px;
-    color: #1e293b;
-    font-size: 21px;
-}
-
-.random-mode-content p {
-    min-height: 48px;
-    margin: 0 0 18px;
-    color: #64748b;
-    line-height: 1.65;
-}
-
-.random-mode-detail {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-    padding: 14px;
-    border-radius: 12px;
-    background: #f8fafc;
-}
-
-.random-mode-detail strong {
-    color: #1d4ed8;
+body.student-season .student-chapter-card::after {
+    content: "✦";
+    position: absolute;
+    top: 10px;
+    right: 13px;
+    color: #dc2626;
     font-size: 17px;
+    opacity: .5;
+    pointer-events: none;
 }
 
-.random-mode-detail span {
-    color: #64748b;
+/* Danh mục chương */
+body.student-season .catalog-header {
+    position: relative;
+    overflow: hidden;
+}
+
+body.student-season .catalog-header::after {
+    content: "🎄";
+    position: absolute;
+    top: 15px;
+    right: 20px;
+    font-size: 28px;
+    opacity: .75;
+    pointer-events: none;
+}
+
+/* Danh mục bài */
+body.student-season .catalog-lesson {
+    position: relative;
+}
+
+body.student-season .catalog-lesson::after {
+    content: "❄";
+    position: absolute;
+    top: 10px;
+    right: 13px;
+    color: #2563eb;
+    font-size: 15px;
+    opacity: .35;
+    pointer-events: none;
+}
+
+/* Tiêu đề trang luyện tập và câu sai */
+body.student-season .practice-head {
+    position: relative;
+}
+
+body.student-season .practice-head::after {
+    content: "❄";
+    display: inline-block;
+    margin-left: 9px;
+    color: #2563eb;
+    font-size: 23px;
+    opacity: .65;
+    pointer-events: none;
+}
+
+/* Khung câu hỏi */
+body.student-season .question {
+    position: relative;
+}
+
+body.student-season .question::after {
+    content: "✦";
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    color: #dc2626;
     font-size: 13px;
+    opacity: .35;
+    pointer-events: none;
 }
 
-.random-radio-indicator {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    margin-top: 18px;
-    color: #475569;
-    font-size: 13px;
-    font-weight: 600;
-}
-
-.random-radio-indicator > span {
-    width: 17px;
-    height: 17px;
-    box-sizing: border-box;
-    border: 2px solid #cbd5e1;
-    border-radius: 50%;
-    background: #ffffff;
-}
-
-.random-mode-card.selected .random-radio-indicator > span,
-.random-mode-card > input[type="radio"]:checked
-~ .random-mode-content .random-radio-indicator > span {
-    border: 5px solid #4f46e5;
-}
-
-/* Khu vực chọn chủ đề */
-
-.random-topic-section {
-    margin: 0 0 22px;
-    padding: 24px;
-    border-radius: 18px;
-}
-
-.random-topic-section h2 {
-    margin-top: 0;
-    color: #1e293b;
-}
-
-.random-topic-section > p {
-    color: #64748b;
-    line-height: 1.65;
-}
-
-.random-topic-list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-    margin-top: 18px;
-}
-
-.random-topic-option {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 15px;
-    border: 1px solid #e2e8f0;
-    border-radius: 13px;
-    background: #ffffff;
-    cursor: pointer;
-    transition: border-color 0.2s ease, background 0.2s ease;
-}
-
-.random-topic-option:has(input:checked) {
-    border-color: #6366f1;
-    background: #f5f3ff;
-}
-
-.random-topic-option input[type="radio"] {
-    flex: 0 0 auto;
-    width: 18px;
-    height: 18px;
-    accent-color: #4f46e5;
-}
-
-.random-topic-info {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: 5px;
-    min-width: 0;
-}
-
-.random-topic-info strong {
-    color: #334155;
-    overflow-wrap: anywhere;
-}
-
-.random-topic-info small {
-    color: #64748b;
-    font-size: 12px;
-}
-
-.random-topic-check {
-    display: none;
-    color: #4f46e5;
-    font-weight: 800;
-}
-
-.random-topic-option:has(input:checked) .random-topic-check {
-    display: inline;
-}
-
-/* Ghi chú và nút thao tác */
-
-.random-note {
-    margin-bottom: 24px;
-    padding: 17px 20px;
-    border: 1px solid #fde68a;
-    border-radius: 14px;
-    background: #fffbeb;
-    color: #92400e;
-}
-
-.random-note strong {
-    display: block;
-    margin-bottom: 6px;
-}
-
-.random-note p {
-    margin: 0;
-    line-height: 1.7;
-}
-
-.random-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-}
-
-.random-back-button,
-.random-start-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 46px;
-    box-sizing: border-box;
-    padding: 12px 20px;
-    border-radius: 12px;
-    font: inherit;
-    font-weight: 700;
-    text-decoration: none;
-    cursor: pointer;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.random-back-button {
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
-    color: #334155 !important;
-}
-
-.random-start-button {
-    border: none;
-    background: linear-gradient(135deg, #2563eb, #4f46e5);
-    color: #ffffff;
-    box-shadow: 0 5px 14px rgba(37, 99, 235, 0.20);
-}
-
-.random-back-button:hover,
-.random-start-button:hover {
-    transform: translateY(-2px);
-}
-
-.random-start-button:hover {
-    box-shadow: 0 8px 20px rgba(37, 99, 235, 0.26);
-}
-
-.random-page [hidden] {
-    display: none !important;
-}
-
-/* =========================================
-   HIỂN THỊ TRÊN ĐIỆN THOẠI
-   ========================================= */
-
-@media (max-width: 640px) {
-    .random-entry {
-        padding: 20px;
-        margin-top: 18px;
+/* Điện thoại */
+@media (max-width: 600px) {
+    body.student-season::before {
+        top: 85px;
+        left: 5px;
+        font-size: 19px;
     }
 
-    .random-entry-content {
-        gap: 13px;
+    body.student-season::after {
+        right: 5px;
+        bottom: 20px;
+        font-size: 21px;
     }
 
-    .random-entry-icon {
-        flex-basis: 48px;
-        width: 48px;
-        height: 48px;
-        border-radius: 14px;
-        font-size: 27px;
+    body.student-season nav::after {
+        right: 8px;
+        font-size: 8px;
+        letter-spacing: 2px;
     }
 
-    .random-entry-content h2 {
-        font-size: 20px;
+    body.student-season .student-welcome::after,
+    body.student-season .catalog-header::after {
+        right: 10px;
+        font-size: 21px;
     }
 
-    .random-mode-grid,
-    .random-topic-list {
-        grid-template-columns: 1fr;
-    }
-
-    .random-header {
-        padding: 23px 20px;
-        border-radius: 17px;
-    }
-
-    .random-mode-content {
-        padding: 20px;
-    }
-
-    .random-mode-content p {
-        min-height: 0;
-    }
-
-    .random-topic-section {
-        padding: 19px;
-    }
-
-    .random-actions {
-        align-items: stretch;
-        flex-direction: column-reverse;
-    }
-
-    .random-back-button,
-    .random-start-button {
-        width: 100%;
-        text-align: center;
+    body.student-season .question::after {
+        display: none;
     }
 }
-/* Dieu chinh khoang cach trang dang nhap */
-.hero {
-    min-height: 0;
-    padding-top: 18px;
-    padding-bottom: 30px;
-}
-
-@media (max-width: 800px) {
-    .hero {
-        min-height: 0;
-        padding-top: 12px;
-        padding-bottom: 24px;
-    }
-}
+```
