@@ -58,8 +58,7 @@
     }
   </style>
 </head>
-
-<body class="{% if session.get('student_id') %}student-season{% endif %}">
+<body class="{% if request.path in ['/login', '/student'] %}student-season{% endif %}">
   <nav>
     <div class="brand">TOÁN 12</div>
 
