@@ -1,3 +1,4 @@
+
 :root {
     --bg: #f5f7fb;
     --card: #fff;
@@ -974,30 +975,125 @@ code {
 }
 
 /* =========================================
-   TRANG TRÍ NOEL - CHỈ GIAO DIỆN HỌC SINH
-   Không tác động kích thước và bố cục
+   NOEL - HỌC TOÁN CÙNG THẦY ĐĂNG
+   Chỉ áp dụng cho học sinh đã đăng nhập
 ========================================= */
 
-/* Trang trí nhẹ trên nền khu vực chào mừng */
-body.student-season .student-welcome {
-    background-image:
-        radial-gradient(circle at 96% 12%, rgba(220,38,38,.10) 0 4px, transparent 5px),
-        radial-gradient(circle at 92% 22%, rgba(21,128,61,.10) 0 4px, transparent 5px);
+/* Dành vị trí cho dây thông trên thanh điều hướng */
+body.student-season nav {
+    position: relative;
 }
 
-/* Trang trí nhẹ tiêu đề danh mục */
-body.student-season .catalog-header {
-    background-image:
-        radial-gradient(circle at 96% 12%, rgba(220,38,38,.10) 0 4px, transparent 5px),
-        radial-gradient(circle at 92% 22%, rgba(21,128,61,.10) 0 4px, transparent 5px);
+/* Dây thông Noel và quả châu */
+body.student-season nav::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 20px;
+    pointer-events: none;
+    z-index: 5;
+
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='24' viewBox='0 0 240 24'%3E%3Cpath d='M0 0 Q30 27 60 0 T120 0 T180 0 T240 0' fill='none' stroke='%2315803d' stroke-width='3'/%3E%3Cpath d='M18 7 l-7 -5 M18 7 l-8 3 M42 9 l-5 -7 M42 9 l8 -4 M78 7 l-7 -5 M78 7 l-8 3 M102 9 l-5 -7 M102 9 l8 -4 M138 7 l-7 -5 M138 7 l-8 3 M162 9 l-5 -7 M162 9 l8 -4 M198 7 l-7 -5 M198 7 l-8 3 M222 9 l-5 -7 M222 9 l8 -4' stroke='%2315803d' stroke-width='2' fill='none'/%3E%3Ccircle cx='30' cy='12' r='4' fill='%23dc2626'/%3E%3Ccircle cx='90' cy='12' r='4' fill='%23eab308'/%3E%3Ccircle cx='150' cy='12' r='4' fill='%232563eb'/%3E%3Ccircle cx='210' cy='12' r='4' fill='%23dc2626'/%3E%3C/svg%3E");
+
+    background-repeat: repeat-x;
+    background-position: top center;
+    background-size: 240px 24px;
 }
 
-/* Họa tiết nhỏ trên khung câu hỏi */
-body.student-season .question {
-    background-image:
-        radial-gradient(circle, rgba(220,38,38,.18) 1px, transparent 2px);
-    background-size: 24px 24px;
-    background-repeat: no-repeat;
-    background-position: right 12px top 12px;
+/* Giữ liên kết và chữ trên thanh điều hướng hoạt động bình thường */
+body.student-season nav > * {
+    position: relative;
+    z-index: 6;
 }
-```
+
+/* Tuyết rơi lớp thứ nhất */
+body.student-season::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9998;
+
+    background-image:
+        radial-gradient(3px 3px at 40px 60px, rgba(255,255,255,.95) 50%, transparent 100%),
+        radial-gradient(2px 2px at 120px 150px, rgba(255,255,255,.85) 50%, transparent 100%),
+        radial-gradient(3px 3px at 220px 90px, rgba(255,255,255,.9) 50%, transparent 100%),
+        radial-gradient(2px 2px at 300px 220px, rgba(255,255,255,.8) 50%, transparent 100%);
+
+    background-size:
+        320px 320px,
+        280px 280px,
+        360px 360px,
+        300px 300px;
+
+    background-repeat: repeat;
+    animation: student-noel-snow 20s linear infinite;
+}
+
+/* Tuyết rơi lớp thứ hai */
+body.student-season::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9997;
+
+    background-image:
+        radial-gradient(2px 2px at 70px 100px, rgba(255,255,255,.8) 50%, transparent 100%),
+        radial-gradient(2px 2px at 250px 180px, rgba(255,255,255,.75) 50%, transparent 100%);
+
+    background-size:
+        260px 260px,
+        340px 340px;
+
+    background-repeat: repeat;
+    animation: student-noel-snow-second 30s linear infinite;
+}
+
+/* Chuyển động tuyết */
+@keyframes student-noel-snow {
+    from {
+        background-position: 0 0, 0 0, 0 0, 0 0;
+    }
+
+    to {
+        background-position: 40px 500px, -30px 420px, 50px 600px, -40px 480px;
+    }
+}
+
+@keyframes student-noel-snow-second {
+    from {
+        background-position: 0 0, 0 0;
+    }
+
+    to {
+        background-position: -35px 550px, 45px 650px;
+    }
+}
+
+/* Tối ưu trên điện thoại */
+@media (max-width: 600px) {
+    body.student-season nav::after {
+        background-size: 200px 22px;
+    }
+
+    body.student-season::before {
+        opacity: .55;
+        animation-duration: 28s;
+    }
+
+    body.student-season::after {
+        opacity: .35;
+        animation-duration: 38s;
+    }
+}
+
+/* Tôn trọng cài đặt giảm chuyển động */
+@media (prefers-reduced-motion: reduce) {
+    body.student-season::before,
+    body.student-season::after {
+        animation: none;
+    }
+}
