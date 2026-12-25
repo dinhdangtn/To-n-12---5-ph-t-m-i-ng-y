@@ -1017,10 +1017,14 @@ body.student-season::before {
     z-index: 9998;
 
     background-image:
-        radial-gradient(3px 3px at 40px 60px, rgba(255,255,255,.95) 50%, transparent 100%),
-        radial-gradient(2px 2px at 120px 150px, rgba(255,255,255,.85) 50%, transparent 100%),
-        radial-gradient(3px 3px at 220px 90px, rgba(255,255,255,.9) 50%, transparent 100%),
-        radial-gradient(2px 2px at 300px 220px, rgba(255,255,255,.8) 50%, transparent 100%);
+        radial-gradient(7px 7px at 30px 40px, #fff 50%, transparent 100%),
+        radial-gradient(9px 9px at 100px 130px, #fff 50%, transparent 100%),
+        radial-gradient(6px 6px at 180px 70px, #fff 50%, transparent 100%),
+        radial-gradient(8px 8px at 250px 190px, #fff 50%, transparent 100%),
+        radial-gradient(10px 10px at 320px 100px, #fff 50%, transparent 100%),
+        radial-gradient(7px 7px at 400px 230px, #fff 50%, transparent 100%),
+        radial-gradient(9px 9px at 470px 50px, #fff 50%, transparent 100%),
+        radial-gradient(6px 6px at 540px 170px, #fff 50%, transparent 100%);
 
     background-size:
         320px 320px,
