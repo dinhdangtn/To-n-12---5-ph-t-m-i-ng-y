@@ -2152,6 +2152,89 @@ def add_question():
 # =========================================================
 # ĐĂNG XUẤT GIÁO VIÊN
 # =========================================================
+# XÓA TỪNG CÂU HỎI
+# =========================================================
+
+@app.route('/teacher/questions/<int:question_id>/delete', methods=['POST'])
+@teacher_required
+def delete_question(question_id):
+    con = db()
+    storage_paths = []
+
+    try:
+        question = con.execute(
+            'SELECT id FROM questions WHERE id=?',
+            (question_id,)
+        ).fetchone()
+
+        if not question:
+            flash('Câu hỏi không tồn tại hoặc đã được xóa.', 'error')
+            return redirect(url_for('dashboard'))
+
+        # Lấy đường dẫn hình ảnh/TikZ cần xóa
+        asset_rows = con.execute(
+            'SELECT storage_path FROM question_assets WHERE question_id=?',
+            (question_id,)
+        ).fetchall()
+
+        storage_paths = [
+            row['storage_path']
+            for row in asset_rows
+            if row['storage_path']
+        ]
+
+        # Xóa lịch sử làm bài
+        con.execute(
+            'DELETE FROM attempts WHERE question_id=?',
+            (question_id,)
+        )
+
+        # Xóa lịch sử luyện tập ngẫu nhiên nếu bảng tồn tại
+        if con.is_postgres:
+            table = con.execute(
+                "SELECT to_regclass('public.random_practice_history') AS name"
+            ).fetchone()
+            has_history = table['name'] is not None
+        else:
+            table = con.execute("""
+                SELECT name FROM sqlite_master
+                WHERE type='table'
+                AND name='random_practice_history'
+            """).fetchone()
+            has_history = table is not None
+
+        if has_history:
+            con.execute(
+                'DELETE FROM random_practice_history WHERE question_id=?',
+                (question_id,)
+            )
+
+        con.execute(
+            'DELETE FROM question_assets WHERE question_id=?',
+            (question_id,)
+        )
+
+        con.execute(
+            'DELETE FROM questions WHERE id=?',
+            (question_id,)
+        )
+
+        con.commit()
+
+        remove_uploaded_objects(storage_paths)
+
+        flash(f'Đã xóa câu hỏi #{question_id}.', 'success')
+
+    except Exception:
+        con.rollback()
+        app.logger.exception('Lỗi xóa câu hỏi %s', question_id)
+        flash('Không thể xóa câu hỏi. Vui lòng kiểm tra Logs.', 'error')
+
+    finally:
+        con.close()
+
+    return redirect(url_for('dashboard'))
+# =========================================================
 
 @app.route('/teacher/logout')
 def teacher_logout():
