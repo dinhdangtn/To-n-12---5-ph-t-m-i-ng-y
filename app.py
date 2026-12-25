@@ -1731,7 +1731,6 @@ def delete_subtopic_item(item_id):
         con.close()
     return redirect(url_for('dashboard'))
 
-
 @app.route('/teacher/subtopics/<int:subtopic_id>/delete-questions', methods=['POST'])
 @teacher_required
 def delete_subtopic_questions(subtopic_id):
@@ -1815,7 +1814,164 @@ def delete_subtopic_questions(subtopic_id):
 
     return redirect(url_for('dashboard'))
 
+@app.route('/teacher/subtopics/<int:subtopic_id>/delete', methods=['POST'])
+@teacher_required
+def delete_subtopic(subtopic_id):
+    """
+    Xóa đúng một dạng:
+    - Xóa câu hỏi thuộc dạng.
+    - Xóa lịch sử làm bài.
+    - Xóa lịch sử luyện tập ngẫu nhiên nếu có.
+    - Xóa ảnh PNG trong Supabase Storage.
+    - Xóa các mục nhỏ trực thuộc dạng.
+    - Xóa bản ghi dạng.
+    Không xóa Chương, Bài hoặc lesson_items.
+    """
+    con = db()
+    storage_paths = []
 
+    try:
+        subtopic = con.execute(
+            '''
+            SELECT st.id, st.name, st.topic_id, t.name AS topic_name
+            FROM subtopics st
+            JOIN topics t ON t.id = st.topic_id
+            WHERE st.id = ?
+            ''',
+            (subtopic_id,)
+        ).fetchone()
+
+        if not subtopic:
+            flash('Dạng không tồn tại hoặc đã được xóa.', 'error')
+            return redirect(url_for('dashboard'))
+
+        # Lấy toàn bộ ID câu hỏi thuộc đúng dạng.
+        question_rows = con.execute(
+            '''
+            SELECT id
+            FROM questions
+            WHERE subtopic_id = ?
+            ''',
+            (subtopic_id,)
+        ).fetchall()
+
+        question_ids = [row['id'] for row in question_rows]
+        question_count = len(question_ids)
+
+        # Lấy đường dẫn PNG của đúng các câu hỏi này.
+        asset_rows = con.execute(
+            '''
+            SELECT qa.storage_path
+            FROM question_assets qa
+            JOIN questions q ON q.id = qa.question_id
+            WHERE q.subtopic_id = ?
+            ''',
+            (subtopic_id,)
+        ).fetchall()
+
+        storage_paths = [
+            row['storage_path']
+            for row in asset_rows
+            if row['storage_path']
+        ]
+
+        # Kiểm tra bảng lịch sử luyện tập ngẫu nhiên.
+        if con.is_postgres:
+            table = con.execute(
+                "SELECT to_regclass('public.random_practice_history') AS name"
+            ).fetchone()
+            has_history = table['name'] is not None
+        else:
+            table = con.execute(
+                '''
+                SELECT name
+                FROM sqlite_master
+                WHERE type = 'table'
+                  AND name = 'random_practice_history'
+                '''
+            ).fetchone()
+            has_history = table is not None
+
+        # Xóa lịch sử làm bài của các câu hỏi thuộc dạng.
+        con.execute(
+            '''
+            DELETE FROM attempts
+            WHERE question_id IN (
+                SELECT id FROM questions WHERE subtopic_id = ?
+            )
+            ''',
+            (subtopic_id,)
+        )
+
+        # Xóa lịch sử luyện tập ngẫu nhiên nếu bảng tồn tại.
+        if has_history:
+            con.execute(
+                '''
+                DELETE FROM random_practice_history
+                WHERE question_id IN (
+                    SELECT id FROM questions WHERE subtopic_id = ?
+                )
+                ''',
+                (subtopic_id,)
+            )
+
+        # Xóa dữ liệu ảnh trong database.
+        con.execute(
+            '''
+            DELETE FROM question_assets
+            WHERE question_id IN (
+                SELECT id FROM questions WHERE subtopic_id = ?
+            )
+            ''',
+            (subtopic_id,)
+        )
+
+        # Xóa câu hỏi thuộc đúng dạng.
+        con.execute(
+            'DELETE FROM questions WHERE subtopic_id = ?',
+            (subtopic_id,)
+        )
+
+        # Xóa các mục nhỏ trực thuộc dạng.
+        con.execute(
+            'DELETE FROM subtopic_items WHERE subtopic_id = ?',
+            (subtopic_id,)
+        )
+
+        # Cuối cùng mới xóa bản ghi dạng.
+        con.execute(
+            'DELETE FROM subtopics WHERE id = ?',
+            (subtopic_id,)
+        )
+
+        con.commit()
+
+        # Chỉ xóa PNG sau khi database đã commit thành công.
+        remove_uploaded_objects(storage_paths)
+
+        flash(
+            f'Đã xóa dạng "{subtopic["name"]}", '
+            f'{question_count} câu hỏi và {len(storage_paths)} hình PNG. '
+            f'Chương "{subtopic["topic_name"]}" và các Bài, dạng khác vẫn được giữ nguyên.',
+            'success'
+        )
+
+    except Exception:
+        con.rollback()
+        app.logger.exception(
+            'Lỗi xóa dạng subtopic_id=%s',
+            subtopic_id
+        )
+        flash(
+            'Không thể xóa dạng. Dữ liệu database chưa được thay đổi. '
+            'Vui lòng kiểm tra Render Logs.',
+            'error'
+        )
+
+    finally:
+        con.close()
+
+    return redirect(url_for('dashboard'))
 # =========================================================
 # THÊM HỌC SINH
 # =========================================================
